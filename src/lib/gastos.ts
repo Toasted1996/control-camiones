@@ -1,8 +1,14 @@
+// Categorías que se ofrecen al registrar un gasto. Los viáticos no van: los paga el conductor de su sueldo.
 export const TIPOS_GASTO = [
   { valor: "combustible", texto: "Combustible" },
   { valor: "peajes", texto: "Peajes" },
-  { valor: "otros", texto: "Otros" },
+  { valor: "neumaticos", texto: "Neumáticos" },
+  { valor: "aceite", texto: "Aceite y filtros" },
+  { valor: "mantenimiento", texto: "Mantenimiento y repuestos" },
 ];
+// "Otros" ya no se ofrece ni se acepta al registrar, pero los gastos guardados antes siguen existiendo:
+// se muestran y se suman con esta etiqueta.
+export const TIPOS_GASTO_VISTA = [...TIPOS_GASTO, { valor: "otros", texto: "Otros (anteriores)" }];
 
 export type GastoEntrada = {
   camionId: string;

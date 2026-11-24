@@ -5,7 +5,7 @@ import Placa from "@/components/Placa";
 import { formatoCOP } from "@/dominio/dinero";
 import { limitesMes, nombreMes, sumarMeses } from "@/dominio/fechas";
 import { resumirMes, SELECT_GASTOS_MES, SELECT_VIAJES_MES } from "@/lib/consultas-camiones";
-import { TIPOS_GASTO } from "@/lib/gastos";
+import { TIPOS_GASTO_VISTA } from "@/lib/gastos";
 import { hoyBogota } from "@/lib/hoy";
 import { crearClienteServidor } from "@/lib/supabase/servidor";
 
@@ -47,7 +47,7 @@ export default async function DetalleCamion({
 
   const r = resumirMes(viajes.data, gastos.data, id);
   const enlace = (m: string, v: string) => `/camiones/${id}?${new URLSearchParams({ mes: m, vista: v })}`;
-  const texto = (tipo: string) => TIPOS_GASTO.find((t) => t.valor === tipo)?.texto ?? tipo;
+  const texto = (tipo: string) => TIPOS_GASTO_VISTA.find((t) => t.valor === tipo)?.texto ?? tipo;
 
   return (
     <main className="mx-auto w-full max-w-md space-y-4 p-4 pb-24">
@@ -99,10 +99,11 @@ export default async function DetalleCamion({
             <Fila texto={`Viajes (${r.viajes})`} valor={formatoCOP(r.ingresos)} />
             <Fila texto="Comisión de conductores" valor={formatoCOP(r.comisiones)} />
             <Fila texto="Gastos" valor={formatoCOP(r.gastos)} />
-            {TIPOS_GASTO.map((t) => (
+            {/* "Otros (anteriores)" solo aparece si ese mes tiene gastos guardados con ese tipo. */}
+            {TIPOS_GASTO_VISTA.filter((t) => t.valor !== "otros" || r.porTipo.otros > 0).map((t) => (
               <p key={t.valor} className="flex justify-between pl-4 text-sm text-tinta/70">
                 <span>{t.texto}</span>
-                <span>{formatoCOP(r.porTipo[t.valor as keyof typeof r.porTipo])}</span>
+                <span>{formatoCOP(r.porTipo[t.valor])}</span>
               </p>
             ))}
           </section>

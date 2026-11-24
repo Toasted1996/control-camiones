@@ -9,7 +9,8 @@ const viajes = [
 const gastos = [
   { camion_id: "a", tipo: "combustible", monto: 300_000 },
   { camion_id: "a", tipo: "peajes", monto: 85_000 },
-  { camion_id: "a", tipo: "otros", monto: 15_000 },
+  { camion_id: "a", tipo: "otros", monto: 15_000 }, // gasto anterior a las categorías nuevas
+  { camion_id: "a", tipo: "neumaticos", monto: 2_000_000 },
   { camion_id: "b", tipo: "combustible", monto: 700_000 },
 ];
 
@@ -19,9 +20,9 @@ describe("resumirMes", () => {
       viajes: 2,
       ingresos: 3_300_000,
       comisiones: 792_000,
-      gastos: 400_000,
-      porTipo: { combustible: 300_000, peajes: 85_000, otros: 15_000 },
-      ganancia: 2_108_000,
+      gastos: 2_400_000,
+      porTipo: { combustible: 300_000, peajes: 85_000, neumaticos: 2_000_000, aceite: 0, mantenimiento: 0, otros: 15_000 },
+      ganancia: 108_000,
     });
   });
   it("un camión sin movimiento da todo en cero", () => {
