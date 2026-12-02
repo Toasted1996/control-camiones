@@ -41,7 +41,7 @@ export type EntradaAlertas = {
 // Reglas de frecuencia (días) y ventanas.
 const CADA_DEUDA = 3; // deuda vencida: recordar cada 3 días
 const CADA_PAPEL = 7; // papeles: recordar cada semana
-const DIAS_PAPEL = 30; // papeles: empezar a avisar 30 días antes
+export const DIAS_PAPEL = 15; // papeles: empezar a avisar 15 días antes (la ventana en que se puede renovar)
 const DIAS_KM = 15; // kilometraje: pedir actualizar si pasaron más de 15 días
 
 // ¿Toca avisar? Sí si nunca se avisó o si ya pasaron al menos `cada` días desde el último aviso.
@@ -50,7 +50,7 @@ const toca = (ultimoAviso: string | null | undefined, hoy: string, cada: number)
 
 // Calcula los avisos que tocan hoy, por tipo:
 // - deuda: saldo > 0, ya vencida, y toca según el último aviso.
-// - papel: sin renovar, vence en ≤ 30 días (o ya venció), y toca según el último aviso.
+// - papel: sin renovar, vence en ≤ 15 días (o ya venció), y toca según el último aviso.
 // - km: la última lectura tiene más de 15 días.
 // - aceite: se acerca el cambio (ver sugerirAceite); solo si hay datos de aceite.
 export function calcularAlertas(e: EntradaAlertas, hoy: string): Alerta[] {

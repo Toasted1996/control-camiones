@@ -50,19 +50,19 @@ describe("alertas de deuda", () => {
 describe("alertas de papeles", () => {
   const papel = (o: object) => ({
     titulo: "SOAT",
-    vence: "2026-12-15",
+    vence: "2026-11-30",
     completado: false,
     ...o,
   });
   const run = (o: object) =>
     calcularAlertas({ ...vacio, papeles: [papel(o)] }, HOY).filter((a) => a.tipo === "papel");
 
-  it("faltan exactamente 30 días: avisa", () => {
+  it("faltan exactamente 15 días: avisa", () => {
     expect(run({})).toHaveLength(1);
   });
 
-  it("faltan 31 días: no avisa", () => {
-    expect(run({ vence: "2026-12-16" })).toHaveLength(0);
+  it("faltan 16 días: no avisa", () => {
+    expect(run({ vence: "2026-12-01" })).toHaveLength(0);
   });
 
   it("papel ya vencido: avisa", () => {
