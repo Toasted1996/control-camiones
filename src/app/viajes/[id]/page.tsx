@@ -4,7 +4,9 @@ import Fila from "@/components/Fila";
 import { rendicionAnticipo } from "@/dominio/anticipo";
 import { formatoCOP } from "@/dominio/dinero";
 import { crearClienteServidor } from "@/lib/supabase/servidor";
+import { esEstadoComision } from "@/lib/comision";
 import { resumirViaje, SELECT_VIAJE } from "@/lib/consultas-viajes";
+import ComisionTramo from "./ComisionTramo";
 
 // Detalle de un viaje: cobro por tramo (con barra de pago), comisión y rendición del anticipo.
 export default async function DetalleViaje({ params }: { params: Promise<{ id: string }> }) {
@@ -20,6 +22,7 @@ export default async function DetalleViaje({ params }: { params: Promise<{ id: s
 
   const v = resumirViaje(data);
   const gastado = (gastos ?? []).reduce((s, g) => s + g.monto, 0);
+  const devuelve = rendicionAnticipo(v.anticipo, gastado, v.comisionDescontada);
 
   return (
     <main className="mx-auto w-full max-w-md space-y-4 p-4 pb-24">
@@ -51,6 +54,12 @@ export default async function DetalleViaje({ params }: { params: Promise<{ id: s
             <Fila texto="Pagado (anticipo y abonos)" valor={formatoCOP(t.pagado)} />
             <Fila texto="Saldo por cobrar" valor={formatoCOP(t.saldo)} />
             <Fila texto="Comisión del conductor" valor={formatoCOP(t.comision)} />
+            <ComisionTramo
+              viajeId={v.id}
+              tramoId={t.tramoId}
+              estado={esEstadoComision(t.comisionEstado) ? t.comisionEstado : "por_pagar"}
+              hayAnticipo={v.anticipo > 0}
+            />
             {t.saldo > 0 && t.cuentaId && (
               <Link
                 href={`/pagos/nuevo?cuenta=${t.cuentaId}`}
@@ -68,8 +77,18 @@ export default async function DetalleViaje({ params }: { params: Promise<{ id: s
           <h2 className="font-semibold">Anticipo</h2>
           <Fila texto="Anticipo recibido" valor={formatoCOP(v.anticipo)} />
           <Fila texto="Gastos del viaje" valor={formatoCOP(gastado)} />
-          <Fila texto="Comisión del conductor" valor={formatoCOP(v.comision)} />
-          <Fila texto="Debe devolver el conductor" valor={formatoCOP(rendicionAnticipo(v.anticipo, gastado, v.comision))} />
+          <Fila texto="Comisión descontada del anticipo" valor={formatoCOP(v.comisionDescontada)} />
+          {devuelve >= 0 ? (
+            <Fila texto="Debe devolver el conductor" valor={formatoCOP(devuelve)} />
+          ) : (
+            <Fila texto="Le debes al conductor" valor={formatoCOP(-devuelve)} />
+          )}
+          {v.comisionPorPagar > 0 && (
+            <p className="text-sm text-amber-800">
+              Hay {formatoCOP(v.comisionPorPagar)} de comisión por pagar: no se resta hasta que la marques como
+              descontada del anticipo.
+            </p>
+          )}
         </section>
       )}
 

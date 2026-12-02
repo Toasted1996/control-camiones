@@ -4,7 +4,7 @@ import { uno } from "./uno";
 // Select que comparten las pantallas de viajes. `cuenta` son las columnas de cuentas_cobro.
 const selectViaje = (cuenta: string) =>
   "id, fecha, tipo, condicion_pago, clientes(nombre, contacto, plazo_dias), camiones(placa), conductores(nombre), " +
-  `tramos(sentido, manifiesto, origen, destino, monto, comision_monto, cuentas_cobro(${cuenta}, pagos(monto, retefuente, ica, tipo)))`;
+  `tramos(id, sentido, manifiesto, origen, destino, monto, comision_monto, comision_estado, cuentas_cobro(${cuenta}, pagos(monto, retefuente, ica, tipo)))`;
 
 // Detalle, cuenta de cobro y emisión: incluye el documento guardado.
 export const SELECT_VIAJE = selectViaje("id, documento, emitida, fecha_emision, vence");
@@ -79,12 +79,14 @@ type Fila = {
   camiones: { placa: string };
   conductores: { nombre: string };
   tramos: {
+    id: string;
     sentido: string;
     manifiesto: string;
     origen: string | null;
     destino: string | null;
     monto: number;
     comision_monto: number;
+    comision_estado: string;
     // 1 a 1: PostgREST devuelve objeto; se acepta lista por si cambia.
     cuentas_cobro: Cuenta | Cuenta[] | null;
   }[];
@@ -105,6 +107,7 @@ export function resumirViaje(fila: unknown) {
       const anticipo = pagos.filter((p) => p.tipo === "anticipo").reduce((s, p) => s + p.monto, 0);
       const saldo = saldoCuenta(t.monto, pagos);
       return {
+        tramoId: t.id,
         cuentaId: cuentaDe(t)?.id ?? null,
         sentido: t.sentido,
         manifiesto: t.manifiesto,
@@ -112,6 +115,7 @@ export function resumirViaje(fila: unknown) {
         destino: t.destino,
         monto: t.monto,
         comision: t.comision_monto,
+        comisionEstado: t.comision_estado,
         anticipo,
         pagado: t.monto - saldo,
         saldo,
@@ -132,6 +136,9 @@ export function resumirViaje(fila: unknown) {
     tramos,
     total,
     comision: suma("comision"),
+    // Solo la comisión que el conductor se quedó del anticipo se resta de lo que devuelve.
+    comisionDescontada: tramos.filter((t) => t.comisionEstado === "descontada").reduce((s, t) => s + t.comision, 0),
+    comisionPorPagar: tramos.filter((t) => t.comisionEstado === "por_pagar").reduce((s, t) => s + t.comision, 0),
     anticipo: suma("anticipo"),
     pagado,
     saldo: suma("saldo"),

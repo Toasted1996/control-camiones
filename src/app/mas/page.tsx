@@ -2,7 +2,10 @@ import Link from "next/link";
 import { cerrarSesion } from "./acciones";
 
 // Más: acceso a lo que no cabe en la barra. Irán entrando conductores, respaldo y avisos.
-const ENTRADAS = [{ href: "/clientes", texto: "Clientes", detalle: "Plazo de pago y retenciones" }];
+const ENTRADAS = [
+  { href: "/conductores", texto: "Conductores", detalle: "Comisión y lo que se les debe" },
+  { href: "/clientes", texto: "Clientes", detalle: "Plazo de pago y retenciones" },
+];
 
 export default function Mas() {
   return (

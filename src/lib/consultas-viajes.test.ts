@@ -4,13 +4,15 @@ import { documentoDe, resumirViaje } from "./consultas-viajes";
 type Pago = { monto: number; retefuente: number; ica: number; tipo: string };
 
 const sinDatos = { quien: "Pedro", nit: "1", direccion: "", telefono: "", banco: "", tipoCuenta: "Ahorros", numero: "" };
-const tramo = (sentido: string, monto: number, anticipo: number, extra: Pago[] = []) => ({
+const tramo = (sentido: string, monto: number, anticipo: number, extra: Pago[] = [], estado = "por_pagar") => ({
+  id: "t-" + sentido,
   sentido,
   manifiesto: "M-" + sentido,
   origen: "Bogotá",
   destino: "Cali",
   monto,
-  comision_monto: 0,
+  comision_monto: monto * 0.24,
+  comision_estado: estado,
   cuentas_cobro: {
     id: "c-" + sentido,
     documento: null,
@@ -31,6 +33,17 @@ const viaje = (tramos: ReturnType<typeof tramo>[]) =>
     conductores: { nombre: "Luis" },
     tramos,
   });
+
+describe("comisión según su estado", () => {
+  it("solo la descontada del anticipo cuenta para la rendición; la por pagar se avisa aparte", () => {
+    const v = viaje([tramo("ida", 1_000_000, 0, [], "descontada"), tramo("regreso", 800_000, 0, [], "por_pagar")]);
+    expect(v).toMatchObject({ comision: 432_000, comisionDescontada: 240_000, comisionPorPagar: 192_000 });
+  });
+  it("una comisión pagada aparte no es ni descontada ni por pagar", () => {
+    const v = viaje([tramo("ida", 1_000_000, 0, [], "pagada")]);
+    expect(v).toMatchObject({ comision: 240_000, comisionDescontada: 0, comisionPorPagar: 0 });
+  });
+});
 
 describe("documentoDe con pagos ya recibidos", () => {
   // Ida: 1.000.000 con anticipo de 200.000 y un abono de 500.000 (retefuente 10.000 e ICA 4.140).

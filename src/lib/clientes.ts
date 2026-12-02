@@ -7,7 +7,7 @@ export const claveNombre = (nombre: string) =>
   normalizarNombre(nombre).replace(/[ÁÉÍÓÚÜ]/g, (c) => "AEIOUU"["ÁÉÍÓÚÜ".indexOf(c)]);
 
 // Número escrito a mano, con coma o punto decimal. NaN si no es un número.
-const decimal = (texto: string) => (/^\d+([.,]\d+)?$/.test(texto.trim()) ? Number(texto.trim().replace(",", ".")) : NaN);
+export const decimal = (texto: string) => (/^\d+([.,]\d+)?$/.test(texto.trim()) ? Number(texto.trim().replace(",", ".")) : NaN);
 
 // Para mostrar un porcentaje o un "por mil" con coma decimal: 4.14 → "4,14".
 export const verNumero = (n: number | string) => Number(n).toLocaleString("es-CO", { maximumFractionDigits: 3 });
