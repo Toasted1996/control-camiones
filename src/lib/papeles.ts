@@ -26,7 +26,7 @@ export function estadoPapel(vence: string, hoy: string): EstadoPapel {
 
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
 // Una fecha de calendario real: rechaza 2026-02-31, que Date.parse corrige sin avisar.
-const fechaValida = (f: string) => FECHA.test(f) && new Date(`${f}T00:00:00Z`).toISOString().startsWith(f);
+export const fechaValida =(f: string) => FECHA.test(f) && new Date(`${f}T00:00:00Z`).toISOString().startsWith(f);
 
 export type PapelEntrada = {
   tipo: string;

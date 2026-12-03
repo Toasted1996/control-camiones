@@ -21,6 +21,13 @@ export async function registrarGasto(entrada: GastoEntrada): Promise<Resultado> 
   const { error } = await supabase.from("gastos").insert(validado.datos);
   if (error) return { ok: false, error: "No se pudo guardar el gasto" };
 
-  revalidatePath("/viajes", "layout");
+  // Un gasto con km del odómetro también actualiza el km del camión, si es mayor al que tenía.
+  // Es un dato de apoyo: si falla, el gasto ya quedó guardado y no se reporta como error.
+  const { km, fecha } = validado.datos;
+  if (km !== null) {
+    await supabase.from("camiones").update({ km_actual: km, km_actualizado_en: fecha }).eq("id", entrada.camionId).lt("km_actual", km);
+  }
+
+  revalidatePath("/", "layout");
   return { ok: true, viajeId: entrada.viajeId };
 }
