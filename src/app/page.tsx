@@ -82,6 +82,9 @@ export default async function Inicio() {
             </li>
           ))}
         </ul>
+        <Link href="/camiones/nuevo" className="mx-auto rounded-lg bg-white px-4 py-2 text-sm font-semibold text-primario shadow-sm">
+          + Agregar camión
+        </Link>
       </main>
     </div>
   );

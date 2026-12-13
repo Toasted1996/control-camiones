@@ -4,7 +4,7 @@ import { verNumero } from "@/lib/clientes";
 import { crearClienteServidor } from "@/lib/supabase/servidor";
 
 // Conductores: su comisión (%) y lo que se les debe de comisión (tramos en "por pagar").
-// Se edita el porcentaje al tocar al conductor.
+// Se edita el porcentaje al tocar al conductor; "Agregar" da de alta uno nuevo.
 export default async function Conductores() {
   const supabase = await crearClienteServidor();
   const [conductores, pendientes] = await Promise.all([
@@ -20,7 +20,12 @@ export default async function Conductores() {
   return (
     <main className="mx-auto w-full max-w-md space-y-4 p-4 pb-24">
       <Link href="/mas" className="text-sm text-primario">← Más</Link>
-      <h1 className="text-2xl font-semibold">Conductores</h1>
+      <div className="flex items-center justify-between">
+        <h1 className="text-2xl font-semibold">Conductores</h1>
+        <Link href="/conductores/nuevo" className="rounded-lg bg-primario px-3 py-2 text-sm font-semibold text-white">
+          Agregar
+        </Link>
+      </div>
 
       <section className="rounded-lg bg-white p-4 shadow-sm">
         <p className="text-sm text-tinta/70">Comisión por pagar</p>
