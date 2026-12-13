@@ -2,11 +2,13 @@
 
 import { useState, useTransition, type FormEvent } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import CamionAnimado from "@/components/CamionAnimado";
 import Fila from "@/components/Fila";
 import { comisionDe, saldoCuenta } from "@/dominio/cobros";
 import { aPesos, formatoCOP } from "@/dominio/dinero";
 import { claveNombre } from "@/lib/clientes";
+import { editarViaje } from "../[id]/acciones";
 import { crearViaje } from "./acciones";
 
 type Camion = { id: string; placa: string };
@@ -25,26 +27,41 @@ const campo = "mt-1 w-full rounded-lg border border-black/20 bg-white px-3 py-3"
 type Tramo = { manifiesto: string; origen: string; destino: string; monto: string; anticipo: string };
 const tramoVacio: Tramo = { manifiesto: "", origen: "", destino: "", monto: "", anticipo: "" };
 
+// Valores del viaje que se está corrigiendo.
+export type ViajeInicial = {
+  id: string;
+  camionId: string;
+  conductorId: string;
+  cliente: string;
+  fecha: string;
+  condicion: string;
+  comisionPct: number;
+  tramos: Tramo[];
+};
+
 export default function FormularioViaje({
   camiones,
   conductores,
   clientes,
   hoy,
+  inicial,
 }: {
   camiones: Camion[];
   conductores: Conductor[];
   clientes: Cliente[];
   hoy: string;
+  inicial?: ViajeInicial; // presente = se corrige ese viaje en vez de crear uno
 }) {
-  const [camionId, setCamionId] = useState("");
-  const [conductorId, setConductorId] = useState("");
-  const [cliente, setCliente] = useState("");
+  const router = useRouter();
+  const [camionId, setCamionId] = useState(inicial?.camionId ?? "");
+  const [conductorId, setConductorId] = useState(inicial?.conductorId ?? "");
+  const [cliente, setCliente] = useState(inicial?.cliente ?? "");
   const [clienteNuevo, setClienteNuevo] = useState(false);
-  const [fecha, setFecha] = useState(hoy);
-  const [idaRegreso, setIdaRegreso] = useState(false);
-  const [ida, setIda] = useState<Tramo>(tramoVacio);
-  const [regreso, setRegreso] = useState<Tramo>(tramoVacio);
-  const [condicion, setCondicion] = useState(CONDICIONES[0].valor);
+  const [fecha, setFecha] = useState(inicial?.fecha ?? hoy);
+  const [idaRegreso, setIdaRegreso] = useState(inicial?.tramos.length === 2);
+  const [ida, setIda] = useState<Tramo>(inicial?.tramos[0] ?? tramoVacio);
+  const [regreso, setRegreso] = useState<Tramo>(inicial?.tramos[1] ?? tramoVacio);
+  const [condicion, setCondicion] = useState(inicial?.condicion ?? CONDICIONES[0].valor);
 
   const [error, setError] = useState("");
   // Qué animación mostrar; `intento` cambia la key para que se repita en cada envío.
@@ -62,7 +79,8 @@ export default function FormularioViaje({
 
   const existente = clientes.find((c) => claveNombre(c.nombre) === claveNombre(cliente));
   const conductor = conductores.find((c) => c.id === conductorId);
-  const pct = conductor?.comision_pct ?? 24;
+  // Al corregir sin cambiar de conductor se conserva el porcentaje registrado.
+  const pct = inicial?.conductorId === conductorId ? inicial.comisionPct : (conductor?.comision_pct ?? 24);
   const tramos = idaRegreso ? [ida, regreso] : [ida];
   const total = tramos.reduce((s, t) => s + aPesos(t.monto), 0);
   // La comisión sale de comisionDe (dominio); la pantalla no recalcula la regla.
@@ -81,7 +99,7 @@ export default function FormularioViaje({
     setError("");
     setAviso(null);
     empezar(async () => {
-      const r = await crearViaje({
+      const entrada = {
         camionId,
         conductorId,
         cliente,
@@ -94,7 +112,12 @@ export default function FormularioViaje({
           monto: aPesos(t.monto),
           anticipo: aPesos(t.anticipo),
         })),
-      });
+      };
+      const r = inicial ? await editarViaje(inicial.id, entrada) : await crearViaje(entrada);
+      if (r.ok && inicial) {
+        router.replace(`/viajes/${inicial.id}`);
+        return;
+      }
       setIntento((n) => n + 1);
       if (r.ok) {
         setAviso("guardado");
@@ -204,8 +227,13 @@ export default function FormularioViaje({
         disabled={pendiente}
         className="w-full rounded-lg bg-primario px-3 py-3 font-semibold text-white disabled:opacity-60"
       >
-        {pendiente ? "Guardando..." : "Guardar viaje"}
+        {pendiente ? "Guardando..." : inicial ? "Guardar cambios" : "Guardar viaje"}
       </button>
+      {inicial && (
+        <Link href={`/viajes/${inicial.id}`} replace className="block text-center text-sm text-tinta/70 underline">
+          Cancelar
+        </Link>
+      )}
     </form>
   );
 }

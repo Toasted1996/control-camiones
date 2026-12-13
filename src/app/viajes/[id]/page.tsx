@@ -5,12 +5,23 @@ import { rendicionAnticipo } from "@/dominio/anticipo";
 import { formatoCOP } from "@/dominio/dinero";
 import { crearClienteServidor } from "@/lib/supabase/servidor";
 import { esEstadoComision } from "@/lib/comision";
-import { resumirViaje, SELECT_VIAJE } from "@/lib/consultas-viajes";
+import { motivoBloqueo, resumirViaje, SELECT_VIAJE } from "@/lib/consultas-viajes";
+import { hoyBogota } from "@/lib/hoy";
+import FormularioViaje from "../nuevo/FormularioViaje";
+import BorrarViaje from "./BorrarViaje";
 import ComisionTramo from "./ComisionTramo";
 
 // Detalle de un viaje: cobro por tramo (con barra de pago), comisión y rendición del anticipo.
-export default async function DetalleViaje({ params }: { params: Promise<{ id: string }> }) {
+// Con ?corregir=1 muestra aquí mismo el formulario del viaje, ya lleno.
+export default async function DetalleViaje({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ corregir?: string }>;
+}) {
   const { id } = await params;
+  const { corregir } = await searchParams;
   const supabase = await crearClienteServidor();
   const [{ data, error }, { data: gastos }] = await Promise.all([
     supabase.from("viajes").select(SELECT_VIAJE).eq("id", id).maybeSingle(),
@@ -23,6 +34,48 @@ export default async function DetalleViaje({ params }: { params: Promise<{ id: s
   const v = resumirViaje(data);
   const gastado = (gastos ?? []).reduce((s, g) => s + g.monto, 0);
   const devuelve = rendicionAnticipo(v.anticipo, gastado, v.comisionDescontada);
+  const bloqueo = motivoBloqueo(v);
+
+  if (corregir && !bloqueo) {
+    // Las listas solo se cargan al corregir. Incluyen el camión y conductor del viaje aunque hoy estén inactivos.
+    const [camiones, conductores, clientes] = await Promise.all([
+      supabase.from("camiones").select("id, placa").or(`activo.eq.true,id.eq.${v.camionId}`).order("placa"),
+      supabase
+        .from("conductores")
+        .select("id, nombre, comision_pct, camion_id")
+        .or(`activo.eq.true,id.eq.${v.conductorId}`)
+        .order("nombre"),
+      supabase.from("clientes").select("id, nombre").order("nombre"),
+    ]);
+    const texto = (n: number) => (n > 0 ? String(n) : "");
+    return (
+      <main className="mx-auto w-full max-w-md space-y-4 p-4 pb-24">
+        <h1 className="text-2xl font-semibold">Corregir viaje</h1>
+        <FormularioViaje
+          camiones={camiones.data ?? []}
+          conductores={conductores.data ?? []}
+          clientes={clientes.data ?? []}
+          hoy={hoyBogota()}
+          inicial={{
+            id: v.id,
+            camionId: v.camionId,
+            conductorId: v.conductorId,
+            cliente: v.cliente.nombre,
+            fecha: v.fecha,
+            condicion: v.condicion,
+            comisionPct: v.comisionPct,
+            tramos: v.tramos.map((t) => ({
+              manifiesto: t.manifiesto,
+              origen: t.origen ?? "",
+              destino: t.destino ?? "",
+              monto: texto(t.monto),
+              anticipo: texto(t.anticipo),
+            })),
+          }}
+        />
+      </main>
+    );
+  }
 
   return (
     <main className="mx-auto w-full max-w-md space-y-4 p-4 pb-24">
@@ -105,6 +158,20 @@ export default async function DetalleViaje({ params }: { params: Promise<{ id: s
       >
         Ver cuenta de cobro
       </Link>
+
+      {bloqueo ? (
+        <p className="text-center text-sm text-tinta/70">{bloqueo}</p>
+      ) : (
+        <>
+          <Link
+            href={`/viajes/${v.id}?corregir=1`}
+            className="block rounded-lg border border-primario px-3 py-3 text-center font-semibold text-primario"
+          >
+            Corregir viaje
+          </Link>
+          <BorrarViaje viajeId={v.id} />
+        </>
+      )}
     </main>
   );
 }

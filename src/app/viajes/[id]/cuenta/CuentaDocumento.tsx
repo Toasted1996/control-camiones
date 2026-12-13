@@ -1,8 +1,16 @@
 "use client";
 
+import Link from "next/link";
 import { useState, useTransition } from "react";
+import Confirmar from "@/components/Confirmar";
 import { formatoCOP } from "@/dominio/dinero";
-import { documentoDe, type DatosPago, type DocumentoCuenta, type ViajeResumen } from "@/lib/consultas-viajes";
+import {
+  documentoDe,
+  motivoBloqueo,
+  type DatosPago,
+  type DocumentoCuenta,
+  type ViajeResumen,
+} from "@/lib/consultas-viajes";
 import { emitirCuenta } from "./acciones";
 
 const campo = "mt-1 w-full rounded-lg border border-black/20 bg-white px-3 py-3";
@@ -13,6 +21,9 @@ const sinDatos: DatosPago = { quien: "", nit: "", direccion: "", telefono: "", b
 // se muestra siempre (histórico). Solo la firma queda en blanco.
 export default function CuentaDocumento({ v }: { v: ViajeResumen }) {
   const [error, setError] = useState("");
+  const [preguntando, setPreguntando] = useState(false);
+  const [porCorregir, setPorCorregir] = useState(false);
+  const bloqueo = motivoBloqueo(v);
   const [pendiente, empezar] = useTransition();
   const [form, setForm] = useState<DatosPago>({ ...sinDatos, tipoCuenta: "Ahorros" });
   const poner = (k: keyof DatosPago) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
@@ -22,6 +33,7 @@ export default function CuentaDocumento({ v }: { v: ViajeResumen }) {
   const doc: DocumentoCuenta = v.emitida ? (v.documento ?? documentoDe(v, sinDatos)) : documentoDe(v, form);
 
   function emitir() {
+    setPreguntando(false);
     setError("");
     empezar(async () => {
       const r = await emitirCuenta(v.id, form);
@@ -170,12 +182,32 @@ export default function CuentaDocumento({ v }: { v: ViajeResumen }) {
             </p>
           )}
           <button
-            onClick={emitir}
+            onClick={() => setPreguntando(true)}
             disabled={pendiente || doc.aCobrar <= 0}
             className="w-full rounded-lg bg-primario px-3 py-3 font-semibold text-white disabled:opacity-60 print:hidden"
           >
             {pendiente ? "Emitiendo..." : "Emitir cuenta de cobro"}
           </button>
+          {porCorregir &&
+            (bloqueo ? (
+              <p className="text-center text-sm text-tinta/70 print:hidden">{bloqueo}</p>
+            ) : (
+              <Link href={`/viajes/${v.id}?corregir=1`} className="block text-center font-semibold text-primario underline print:hidden">
+                Corregir viaje
+              </Link>
+            ))}
+          <Confirmar
+            abierto={preguntando}
+            pregunta="¿La información está correcta?"
+            detalle="Una vez emitida no se puede cambiar."
+            si="Sí, emitir"
+            no="No, corregir"
+            alSi={emitir}
+            alNo={() => {
+              setPreguntando(false);
+              setPorCorregir(true);
+            }}
+          />
         </>
       )}
     </>
