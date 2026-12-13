@@ -27,6 +27,13 @@ export default async function Mas() {
             </Link>
           </li>
         ))}
+        <li>
+          {/* <a> y no Link, para que no se precargue; sin `download`, para que un error se vea y no se guarde. */}
+          <a href="/api/respaldo" className="block rounded-lg bg-white p-4 shadow-sm">
+            <p className="font-semibold">Descargar respaldo</p>
+            <p className="text-sm text-tinta/70">Todos tus datos en un archivo</p>
+          </a>
+        </li>
       </ul>
       {/* config.hora_aviso llega como "07:00:00": se muestra "07:00". */}
       <AvisosPush hora={config.data.hora_aviso.slice(0, 5)} />
