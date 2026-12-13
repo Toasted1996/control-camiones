@@ -5,8 +5,10 @@ import { sugerirAceite } from "./kilometraje";
 export { diasEntre };
 
 // Un aviso para mostrar al dueño: de qué tipo es, a qué se refiere y el detalle.
+// `id` repite el de la cuenta o el papel que lo originó (si se pasó), para marcar después que ya se avisó.
 export type Alerta = {
   tipo: "deuda" | "papel" | "aceite" | "km";
+  id?: string;
   titulo: string;
   detalle: string;
 };
@@ -18,12 +20,14 @@ export type Alerta = {
 // - camiones: kilometraje actual, fecha de la última lectura y datos del aceite (opcionales).
 export type EntradaAlertas = {
   cuentas: {
+    id?: string;
     titulo: string;
     saldo: number;
     vence: string;
     ultimoAviso?: string | null;
   }[];
   papeles: {
+    id?: string;
     titulo: string;
     vence: string;
     completado: boolean;
@@ -41,7 +45,7 @@ export type EntradaAlertas = {
 // Reglas de frecuencia (días) y ventanas.
 const CADA_DEUDA = 3; // deuda vencida: recordar cada 3 días
 const CADA_PAPEL = 7; // papeles: recordar cada semana
-export const DIAS_PAPEL = 15; // papeles: empezar a avisar 15 días antes (la ventana en que se puede renovar)
+export const DIAS_PAPEL = 30; // papeles: empezar a avisar 30 días antes (igual que config.dias_aviso_papeles)
 const DIAS_KM = 15; // kilometraje: pedir actualizar si pasaron más de 15 días
 
 // ¿Toca avisar? Sí si nunca se avisó o si ya pasaron al menos `cada` días desde el último aviso.
@@ -50,7 +54,7 @@ const toca = (ultimoAviso: string | null | undefined, hoy: string, cada: number)
 
 // Calcula los avisos que tocan hoy, por tipo:
 // - deuda: saldo > 0, ya vencida, y toca según el último aviso.
-// - papel: sin renovar, vence en ≤ 15 días (o ya venció), y toca según el último aviso.
+// - papel: sin renovar, vence en ≤ 30 días (o ya venció), y toca según el último aviso.
 // - km: la última lectura tiene más de 15 días.
 // - aceite: se acerca el cambio (ver sugerirAceite); solo si hay datos de aceite.
 export function calcularAlertas(e: EntradaAlertas, hoy: string): Alerta[] {
@@ -60,6 +64,7 @@ export function calcularAlertas(e: EntradaAlertas, hoy: string): Alerta[] {
     if (c.saldo > 0 && c.vence < hoy && toca(c.ultimoAviso, hoy, CADA_DEUDA)) {
       out.push({
         tipo: "deuda",
+        id: c.id,
         titulo: c.titulo,
         detalle: `Vencida hace ${diasEntre(c.vence, hoy)} días, saldo ${formatoCOP(c.saldo)}`,
       });
@@ -71,6 +76,7 @@ export function calcularAlertas(e: EntradaAlertas, hoy: string): Alerta[] {
     if (!p.completado && faltan <= DIAS_PAPEL && toca(p.ultimoAviso, hoy, CADA_PAPEL)) {
       out.push({
         tipo: "papel",
+        id: p.id,
         titulo: p.titulo,
         detalle: faltan < 0 ? `Venció hace ${-faltan} días` : `Vence en ${faltan} días`,
       });

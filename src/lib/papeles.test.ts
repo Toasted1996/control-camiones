@@ -6,9 +6,9 @@ describe("estadoPapel", () => {
     expect(estadoPapel("2026-12-02", "2026-12-02")).toBe("por_vencer");
     expect(estadoPapel("2026-12-01", "2026-12-02")).toBe("vencido");
   });
-  it("por vencer hasta 15 días antes", () => {
-    expect(estadoPapel("2026-12-17", "2026-12-02")).toBe("por_vencer"); // 15 días
-    expect(estadoPapel("2026-12-18", "2026-12-02")).toBe("vigente"); // 16 días
+  it("por vencer hasta 30 días antes", () => {
+    expect(estadoPapel("2027-01-01", "2026-12-02")).toBe("por_vencer"); // 30 días
+    expect(estadoPapel("2027-01-02", "2026-12-02")).toBe("vigente"); // 31 días
   });
 });
 
