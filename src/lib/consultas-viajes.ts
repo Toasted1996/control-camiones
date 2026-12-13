@@ -3,8 +3,8 @@ import { uno } from "./uno";
 
 // Select que comparten las pantallas de viajes. `cuenta` son las columnas de cuentas_cobro.
 const selectViaje = (cuenta: string) =>
-  "id, fecha, tipo, condicion_pago, clientes(nombre, contacto, plazo_dias), camiones(placa), conductores(nombre), " +
-  `tramos(id, sentido, manifiesto, origen, destino, monto, comision_monto, comision_estado, cuentas_cobro(${cuenta}, pagos(monto, retefuente, ica, tipo)))`;
+  "id, camion_id, conductor_id, fecha, tipo, condicion_pago, clientes(nombre, contacto, plazo_dias), camiones(placa), conductores(nombre), " +
+  `tramos(id, sentido, manifiesto, origen, destino, monto, comision_pct, comision_monto, comision_estado, cuentas_cobro(${cuenta}, pagos(monto, retefuente, ica, tipo)))`;
 
 // Detalle, cuenta de cobro y emisión: incluye el documento guardado.
 export const SELECT_VIAJE = selectViaje("id, documento, emitida, fecha_emision, vence");
@@ -72,6 +72,8 @@ type Cuenta = {
 };
 type Fila = {
   id: string;
+  camion_id: string;
+  conductor_id: string;
   fecha: string;
   tipo: string;
   condicion_pago: string;
@@ -85,6 +87,7 @@ type Fila = {
     origen: string | null;
     destino: string | null;
     monto: number;
+    comision_pct: number;
     comision_monto: number;
     comision_estado: string;
     // 1 a 1: PostgREST devuelve objeto; se acepta lista por si cambia.
@@ -127,6 +130,11 @@ export function resumirViaje(fila: unknown) {
   const pagado = suma("pagado");
   return {
     id: f.id,
+    camionId: f.camion_id,
+    conductorId: f.conductor_id,
+    // Porcentaje con el que se registró el viaje: se conserva al corregirlo.
+    comisionPct: Number(ordenados[0].comision_pct),
+    tieneAbonos: f.tramos.some((t) => cuentaDe(t)?.pagos.some((p) => p.tipo !== "anticipo")),
     fecha: f.fecha,
     tipo: f.tipo,
     condicion: f.condicion_pago,
@@ -151,3 +159,14 @@ export function resumirViaje(fila: unknown) {
 }
 
 export type ViajeResumen = ReturnType<typeof resumirViaje>;
+
+// Por qué un viaje ya no se puede corregir ni borrar (null = sí se puede). Mismas reglas y textos que
+// la base (migración 0015), que es la que de verdad lo impide.
+export function motivoBloqueo(v: ViajeResumen): string | null {
+  if (v.emitida) return "La cuenta de cobro ya está emitida: el viaje no se puede cambiar";
+  if (v.tieneAbonos) return "El viaje tiene abonos registrados: bórralos primero";
+  if (v.tramos.some((t) => t.comisionEstado !== "por_pagar")) {
+    return "La comisión ya está descontada o pagada: vuélvela a «por pagar» primero";
+  }
+  return null;
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { documentoDe, resumirViaje } from "./consultas-viajes";
+import { documentoDe, motivoBloqueo, resumirViaje } from "./consultas-viajes";
 
 type Pago = { monto: number; retefuente: number; ica: number; tipo: string };
 
@@ -80,5 +80,28 @@ describe("documentoDe", () => {
   });
   it("antes de emitir no trae fechas de emisión", () => {
     expect(d).toMatchObject({ emision: null, vence: null });
+  });
+});
+
+describe("motivoBloqueo", () => {
+  const abono = { monto: 1, retefuente: 0, ica: 0, tipo: "abono" };
+
+  it("sin emitir, con solo anticipo y comisión por pagar, se puede cambiar", () => {
+    expect(motivoBloqueo(viaje([tramo("ida", 1_000_000, 200_000)]))).toBeNull();
+  });
+  it("con la cuenta emitida no se puede", () => {
+    const t = tramo("ida", 1_000_000, 0, [abono], "pagada");
+    t.cuentas_cobro.emitida = true;
+    expect(motivoBloqueo(viaje([t]))).toBe("La cuenta de cobro ya está emitida: el viaje no se puede cambiar");
+  });
+  it("con abonos no se puede", () => {
+    expect(motivoBloqueo(viaje([tramo("ida", 1_000_000, 0, [abono])]))).toBe(
+      "El viaje tiene abonos registrados: bórralos primero",
+    );
+  });
+  it("con comisión descontada o pagada no se puede", () => {
+    expect(motivoBloqueo(viaje([tramo("ida", 1_000_000, 0, [], "descontada")]))).toBe(
+      "La comisión ya está descontada o pagada: vuélvela a «por pagar» primero",
+    );
   });
 });

@@ -1,8 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { esEstadoComision } from "@/lib/comision";
 import { crearClienteServidor } from "@/lib/supabase/servidor";
+import { armarViaje, type ViajeEntrada } from "@/lib/viajes";
+import type { Resultado } from "../nuevo/acciones";
 
 // Cambia el estado de la comisión de un tramo: por pagar, descontada del anticipo o pagada aparte.
 // Se exige que el tramo sea del viaje indicado, para que un id suelto no toque otro viaje.
@@ -26,4 +29,54 @@ export async function marcarComision(
   revalidatePath(`/viajes/${viajeId}`);
   revalidatePath("/conductores");
   return { ok: true };
+}
+
+// Los mensajes de las reglas de la base (raise exception = P0001) se muestran tal cual.
+const motivo = (error: { code: string; message: string }, otro: string) =>
+  error.code === "P0001" ? error.message : otro;
+
+const revalidar = () => {
+  revalidatePath("/", "layout"); // cambia cuentas en inicio, viajes, cobros y conductores
+};
+
+// Corrige un viaje sin cuenta emitida ni abonos (lo exige editar_viaje, migración 0015).
+export async function editarViaje(viajeId: string, entrada: ViajeEntrada): Promise<Resultado> {
+  const supabase = await crearClienteServidor();
+  const [{ data: viaje }, { data: conductor }] = await Promise.all([
+    supabase.from("viajes").select("conductor_id, tramos(sentido, comision_pct)").eq("id", viajeId).maybeSingle(),
+    supabase.from("conductores").select("comision_pct").eq("id", entrada.conductorId).maybeSingle(),
+  ]);
+  if (!viaje) return { ok: false, error: "El viaje no existe" };
+  if (!conductor) return { ok: false, error: "No se encontró el conductor" };
+
+  // Mismo conductor: se conserva el porcentaje con el que se registró. Otro: el suyo.
+  const registrado = viaje.tramos.find((t) => t.sentido === "ida")?.comision_pct;
+  const pct = viaje.conductor_id === entrada.conductorId && registrado != null ? registrado : conductor.comision_pct;
+  const armado = armarViaje(entrada, Number(pct));
+  if (!armado.ok) return armado;
+
+  const { data: cliente, error: errorCliente } = await supabase
+    .rpc("buscar_o_crear_cliente", { p_nombre: entrada.cliente })
+    .single<{ cliente_id: string; creado: boolean }>();
+  if (errorCliente || !cliente) return { ok: false, error: "No se pudo guardar la empresa" };
+
+  const { error } = await supabase.rpc("editar_viaje", {
+    p_viaje: viajeId,
+    datos: { ...armado.datos, cliente_id: cliente.cliente_id },
+  });
+  if (error) {
+    if (error.code === "23505") return { ok: false, error: "Ese manifiesto ya está registrado", duplicado: true };
+    return { ok: false, error: motivo(error, "No se pudo guardar el viaje") };
+  }
+  revalidar();
+  return { ok: true, id: viajeId, clienteNuevo: cliente.creado };
+}
+
+// Borra el viaje y vuelve a la lista. Sus gastos quedan como gastos del camión.
+export async function borrarViaje(viajeId: string): Promise<{ ok: false; error: string }> {
+  const supabase = await crearClienteServidor();
+  const { error } = await supabase.rpc("borrar_viaje", { p_viaje: viajeId });
+  if (error) return { ok: false, error: motivo(error, "No se pudo borrar el viaje") };
+  revalidar();
+  redirect("/viajes");
 }
