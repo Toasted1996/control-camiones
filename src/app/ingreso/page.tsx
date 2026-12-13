@@ -31,7 +31,8 @@ export default function Ingreso() {
 
   return (
     <main className="flex flex-1 items-center justify-center px-4">
-      <form onSubmit={entrar} className="w-full max-w-sm space-y-4">
+      {/* method="post": si se envía antes de cargar el JavaScript, la clave no queda en la URL. */}
+      <form method="post" onSubmit={entrar} className="w-full max-w-sm space-y-4">
         <h1 className="text-2xl font-semibold">Control de camiones</h1>
         <label className="block">
           <span className="text-sm">Correo</span>
