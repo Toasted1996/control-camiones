@@ -8,6 +8,7 @@ const ENTRADAS = [
   { href: "/vencimientos", texto: "Vencimientos", detalle: "SOAT, técnico-mecánica, seguro y licencias" },
   { href: "/conductores", texto: "Conductores", detalle: "Comisión y lo que se les debe" },
   { href: "/clientes", texto: "Clientes", detalle: "Plazo de pago y retenciones" },
+  { href: "/mas/clave", texto: "Cambiar la clave", detalle: "La clave con la que entras" },
 ];
 
 export default async function Mas() {
