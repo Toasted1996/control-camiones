@@ -42,3 +42,11 @@ describe("validarRenovacion", () => {
     expect(validarRenovacion("2026-12-01", "2027-02-30").ok).toBe(false);
   });
 });
+
+describe("estadoPapel con ventana editable", () => {
+  it("por vencer empieza a los `dias` que se pasen (por defecto 30)", () => {
+    expect(estadoPapel("2026-12-20", "2026-12-01")).toBe("por_vencer"); // faltan 19
+    expect(estadoPapel("2026-12-20", "2026-12-01", 10)).toBe("vigente");
+    expect(estadoPapel("2026-12-20", "2026-12-01", 19)).toBe("por_vencer");
+  });
+});

@@ -49,4 +49,10 @@ describe("armarAvisos", () => {
     const r = armarAvisos({ ...vacio, camiones: [camion, otro], programados: [aceite] }, HOY);
     expect(r).toEqual([]);
   });
+
+  it("papeles: la ventana de aviso es editable (diasPapel)", () => {
+    const papeles = [{ id: "2", titulo: "Seguro · ABC123", vence: "2026-12-10" }]; // faltan 7 días
+    expect(armarAvisos({ ...vacio, papeles }, HOY)).toHaveLength(1);
+    expect(armarAvisos({ ...vacio, papeles, diasPapel: 5 }, HOY)).toHaveLength(0);
+  });
 });

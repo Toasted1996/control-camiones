@@ -56,3 +56,22 @@ describe("armarViaje", () => {
     expect(armarViaje(entrada, 24).ok).toBe(false);
   });
 });
+
+describe("armarViaje: viaje ya pagado", () => {
+  it("al finalizar se puede registrar ya pagado: la base recibe ya_pagado", () => {
+    const r = armarViaje({ ...base, yaPagado: true }, 24);
+    expect(r.ok && r.datos.ya_pagado).toBe(true);
+  });
+
+  it("sin marcarlo, el paquete no trae ya_pagado", () => {
+    const r = armarViaje(base, 24);
+    expect(r.ok && "ya_pagado" in r.datos).toBe(false);
+  });
+
+  it("con anticipo o a plazo no: el pago se registra después, en la cuenta", () => {
+    for (const condicionPago of ["anticipo_saldo_finalizar", "anticipo_saldo_plazo", "a_plazo"]) {
+      const r = armarViaje({ ...base, condicionPago, yaPagado: true }, 24);
+      expect(r).toEqual({ ok: false, error: "Solo un viaje que se paga al finalizar se puede registrar ya pagado" });
+    }
+  });
+});

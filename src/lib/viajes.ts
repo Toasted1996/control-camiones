@@ -15,6 +15,7 @@ export type ViajeEntrada = {
   fecha: string; // ISO yyyy-mm-dd
   condicionPago: string;
   tramos: TramoEntrada[]; // 1 = solo ida, 2 = ida y regreso
+  yaPagado?: boolean; // solo al finalizar: crear_viaje registra el pago completo de cada tramo en el mismo guardado
 };
 
 const CONDICIONES = ["al_finalizar", "anticipo_saldo_finalizar", "anticipo_saldo_plazo", "a_plazo"];
@@ -29,6 +30,9 @@ export function armarViaje(e: ViajeEntrada, comisionPct: number) {
   if (!e.cliente.trim()) return error("Falta escribir la empresa");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(e.fecha)) return error("La fecha no es válida");
   if (!CONDICIONES.includes(e.condicionPago)) return error("La condición de pago no es válida");
+  if (e.yaPagado && e.condicionPago !== "al_finalizar") {
+    return error("Solo un viaje que se paga al finalizar se puede registrar ya pagado");
+  }
   if (e.tramos.length < 1 || e.tramos.length > 2) return error("Un viaje tiene uno o dos tramos");
 
   const conAnticipo = e.condicionPago.startsWith("anticipo");
@@ -50,6 +54,8 @@ export function armarViaje(e: ViajeEntrada, comisionPct: number) {
       fecha: e.fecha,
       tipo: e.tramos.length === 2 ? "ida_regreso" : "ida",
       condicion_pago: e.condicionPago,
+      // La base (crear_viaje, 0017) registra el pago completo de cada tramo dentro del mismo guardado.
+      ...(e.yaPagado ? { ya_pagado: true } : {}),
       tramos: e.tramos.map((t, i) => ({
         sentido: i === 0 ? "ida" : "regreso",
         manifiesto: manifiestos[i],
