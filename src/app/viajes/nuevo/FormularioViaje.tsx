@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import CamionAnimado from "@/components/CamionAnimado";
 import Fila from "@/components/Fila";
 import { comisionDe, saldoCuenta } from "@/dominio/cobros";
-import { aPesos, formatoCOP } from "@/dominio/dinero";
+import { aPesos, conPuntos, formatoCOP } from "@/dominio/dinero";
 import { claveNombre } from "@/lib/clientes";
 import { editarViaje } from "../[id]/acciones";
 import { crearViaje } from "./acciones";
@@ -27,6 +27,15 @@ const campo = "mt-1 w-full rounded-lg border border-black/20 bg-white px-3 py-3"
 type Tramo = { manifiesto: string; origen: string; destino: string; monto: string; anticipo: string };
 const tramoVacio: Tramo = { manifiesto: "", origen: "", destino: "", monto: "", anticipo: "" };
 
+// Lo que copia "Igual que el último viaje" (plantillaDeViaje).
+export type Plantilla = {
+  camionId: string;
+  conductorId: string;
+  cliente: string;
+  condicion: string;
+  tramos: Tramo[];
+};
+
 // Valores del viaje que se está corrigiendo.
 export type ViajeInicial = {
   id: string;
@@ -45,12 +54,14 @@ export default function FormularioViaje({
   clientes,
   hoy,
   inicial,
+  ultimo,
 }: {
   camiones: Camion[];
   conductores: Conductor[];
   clientes: Cliente[];
   hoy: string;
   inicial?: ViajeInicial; // presente = se corrige ese viaje en vez de crear uno
+  ultimo?: Plantilla | null; // el último viaje registrado: "Igual que el último viaje" lo copia
 }) {
   const router = useRouter();
   const [camionId, setCamionId] = useState(inicial?.camionId ?? "");
@@ -62,6 +73,7 @@ export default function FormularioViaje({
   const [ida, setIda] = useState<Tramo>(inicial?.tramos[0] ?? tramoVacio);
   const [regreso, setRegreso] = useState<Tramo>(inicial?.tramos[1] ?? tramoVacio);
   const [condicion, setCondicion] = useState(inicial?.condicion ?? CONDICIONES[0].valor);
+  const [yaPagado, setYaPagado] = useState(false);
 
   const [error, setError] = useState("");
   // Qué animación mostrar; `intento` cambia la key para que se repita en cada envío.
@@ -75,6 +87,18 @@ export default function FormularioViaje({
     setCamionId(id);
     const asignado = conductores.find((c) => c.camion_id === id);
     if (asignado) setConductorId(asignado.id);
+  }
+
+  // Copia del último viaje todo menos la fecha (hoy), el manifiesto y el anticipo, que son de cada viaje.
+  function copiarUltimo(p: Plantilla) {
+    setCamionId(p.camionId);
+    setConductorId(p.conductorId);
+    setCliente(p.cliente);
+    setCondicion(p.condicion);
+    setYaPagado(false);
+    setIdaRegreso(p.tramos.length === 2);
+    setIda(p.tramos[0]);
+    setRegreso(p.tramos[1] ?? tramoVacio);
   }
 
   const existente = clientes.find((c) => claveNombre(c.nombre) === claveNombre(cliente));
@@ -105,6 +129,7 @@ export default function FormularioViaje({
         cliente,
         fecha,
         condicionPago: condicion,
+        yaPagado: !inicial && condicion === "al_finalizar" && yaPagado,
         tramos: tramos.map((t) => ({
           manifiesto: t.manifiesto,
           origen: t.origen,
@@ -123,6 +148,7 @@ export default function FormularioViaje({
         setAviso("guardado");
         setIdGuardado(r.id);
         setClienteNuevo(r.clienteNuevo);
+        setYaPagado(false); // el siguiente viaje no hereda la marca
         setIda(tramoVacio);
         setRegreso(tramoVacio);
       } else {
@@ -134,6 +160,16 @@ export default function FormularioViaje({
 
   return (
     <form onSubmit={guardar} className="space-y-4">
+      {ultimo && !inicial && (
+        <button
+          type="button"
+          onClick={() => copiarUltimo(ultimo)}
+          className="w-full rounded-lg border border-primario px-3 py-3 font-semibold text-primario"
+        >
+          Igual que el último viaje
+        </button>
+      )}
+
       <label className="block">
         <span className="text-sm">Camión</span>
         <select value={camionId} onChange={(e) => elegirCamion(e.target.value)} required className={campo}>
@@ -197,6 +233,16 @@ export default function FormularioViaje({
           {CONDICIONES.map((c) => <option key={c.valor} value={c.valor}>{c.texto}</option>)}
         </select>
       </label>
+
+      {!inicial && condicion === "al_finalizar" && (
+        <label className="flex items-center gap-3">
+          <input type="checkbox" checked={yaPagado} onChange={(e) => setYaPagado(e.target.checked)} className="h-5 w-5" />
+          <span className="text-sm">
+            Ya está pagado
+            <span className="block text-tinta/70">Se registra el pago completo, sin retenciones.</span>
+          </span>
+        </label>
+      )}
 
       <BloqueTramo titulo={idaRegreso ? "Tramo de ida" : "Tramo"} valor={ida} cambiar={setIda} conAnticipo={conAnticipo} />
       {idaRegreso && (
@@ -270,12 +316,12 @@ function BloqueTramo({
       </div>
       <label className="block">
         <span className="text-sm">Monto</span>
-        <input inputMode="numeric" value={valor.monto} onChange={poner("monto")} required placeholder="0" className={campo} />
+        <input inputMode="numeric" value={conPuntos(valor.monto)} onChange={poner("monto")} required placeholder="0" className={campo} />
       </label>
       {conAnticipo && (
         <label className="block">
           <span className="text-sm">Anticipo del cliente</span>
-          <input inputMode="numeric" value={valor.anticipo} onChange={poner("anticipo")} placeholder="0" className={campo} />
+          <input inputMode="numeric" value={conPuntos(valor.anticipo)} onChange={poner("anticipo")} placeholder="0" className={campo} />
         </label>
       )}
     </section>

@@ -5,9 +5,10 @@ import { rendicionAnticipo } from "@/dominio/anticipo";
 import { formatoCOP } from "@/dominio/dinero";
 import { crearClienteServidor } from "@/lib/supabase/servidor";
 import { esEstadoComision } from "@/lib/comision";
-import { motivoBloqueo, resumirViaje, SELECT_VIAJE } from "@/lib/consultas-viajes";
+import { motivosBloqueo, resumirViaje, SELECT_VIAJE } from "@/lib/consultas-viajes";
 import { hoyBogota } from "@/lib/hoy";
 import FormularioViaje from "../nuevo/FormularioViaje";
+import BorrarPago from "./BorrarPago";
 import BorrarViaje from "./BorrarViaje";
 import ComisionTramo from "./ComisionTramo";
 
@@ -34,9 +35,10 @@ export default async function DetalleViaje({
   const v = resumirViaje(data);
   const gastado = (gastos ?? []).reduce((s, g) => s + g.monto, 0);
   const devuelve = rendicionAnticipo(v.anticipo, gastado, v.comisionDescontada);
-  const bloqueo = motivoBloqueo(v);
+  const bloqueos = motivosBloqueo(v);
+  const bloqueado = bloqueos.length > 0;
 
-  if (corregir && !bloqueo) {
+  if (corregir && !bloqueado) {
     // Las listas solo se cargan al corregir. Incluyen el camión y conductor del viaje aunque hoy estén inactivos.
     const [camiones, conductores, clientes] = await Promise.all([
       supabase.from("camiones").select("id, placa").or(`activo.eq.true,id.eq.${v.camionId}`).order("placa"),
@@ -113,6 +115,22 @@ export default async function DetalleViaje({
               estado={esEstadoComision(t.comisionEstado) ? t.comisionEstado : "por_pagar"}
               hayAnticipo={v.anticipo > 0}
             />
+            {t.pagos.length > 0 && (
+              <div className="space-y-1 border-t border-black/10 pt-2">
+                <p className="text-sm font-semibold">Pagos registrados</p>
+                {t.pagos.map((p) => (
+                  <div key={p.id} className="flex items-center justify-between gap-2 text-sm">
+                    <span className="text-tinta/70">
+                      {p.fecha} · {p.tipo === "saldo" ? "Saldo" : "Abono"}
+                    </span>
+                    <span className="flex items-center gap-3">
+                      <span className="font-semibold">{formatoCOP(p.monto)}</span>
+                      <BorrarPago viajeId={v.id} pagoId={p.id} resumen={`${p.tipo === "saldo" ? "Saldo" : "Abono"} de ${formatoCOP(p.monto)} del ${p.fecha}`} />
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
             {t.saldo > 0 && t.cuentaId && (
               <Link
                 href={`/pagos/nuevo?cuenta=${t.cuentaId}`}
@@ -159,8 +177,13 @@ export default async function DetalleViaje({
         Ver cuenta de cobro
       </Link>
 
-      {bloqueo ? (
-        <p className="text-center text-sm text-tinta/70">{bloqueo}</p>
+      {bloqueado ? (
+        <div className="space-y-1 rounded-lg bg-white p-3 text-sm text-tinta/70 shadow-sm">
+          <p className="font-semibold text-tinta">Para corregir o borrar este viaje:</p>
+          <ul className="list-disc space-y-1 pl-5">
+            {bloqueos.map((m) => <li key={m}>{m}</li>)}
+          </ul>
+        </div>
       ) : (
         <>
           <Link

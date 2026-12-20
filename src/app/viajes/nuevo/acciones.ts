@@ -9,7 +9,9 @@ export type Resultado =
   | { ok: false; error: string; duplicado?: boolean };
 
 // Acción del servidor: valida, calcula la comisión, busca o crea la empresa y guarda el viaje completo
-// llamando a la función crear_viaje (atómica) de la base de datos.
+// llamando a la función crear_viaje (atómica) de la base de datos. Con `yaPagado` (solo al finalizar)
+// el paquete lleva ya_pagado y la misma función registra el pago completo de cada cuenta: o se guarda
+// todo (viaje y pago) o nada.
 export async function crearViaje(entrada: ViajeEntrada): Promise<Resultado> {
   const supabase = await crearClienteServidor();
 
@@ -39,7 +41,9 @@ export async function crearViaje(entrada: ViajeEntrada): Promise<Resultado> {
     if (error.code === "23505") return { ok: false, error: "Ese manifiesto ya está registrado", duplicado: true };
     return { ok: false, error: "No se pudo guardar el viaje" };
   }
+  const id = data as string;
   // Una empresa nueva debe aparecer en las sugerencias del formulario.
   if (cliente.creado) revalidatePath("/viajes/nuevo");
-  return { ok: true, id: data as string, clienteNuevo: cliente.creado };
+
+  return { ok: true, id, clienteNuevo: cliente.creado };
 }

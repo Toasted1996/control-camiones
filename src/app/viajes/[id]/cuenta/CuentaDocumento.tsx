@@ -19,13 +19,13 @@ const sinDatos: DatosPago = { quien: "", nit: "", direccion: "", telefono: "", b
 // Formulario (solo en pantalla) + documento imprimible en hoja carta (ver @page en globals.css).
 // Antes de emitir es una vista previa que sigue al formulario; al emitir se guarda completo y de ahí
 // se muestra siempre (histórico). Solo la firma queda en blanco.
-export default function CuentaDocumento({ v }: { v: ViajeResumen }) {
+export default function CuentaDocumento({ v, datosIniciales }: { v: ViajeResumen; datosIniciales: DatosPago | null }) {
   const [error, setError] = useState("");
   const [preguntando, setPreguntando] = useState(false);
   const [porCorregir, setPorCorregir] = useState(false);
   const bloqueo = motivoBloqueo(v);
   const [pendiente, empezar] = useTransition();
-  const [form, setForm] = useState<DatosPago>({ ...sinDatos, tipoCuenta: "Ahorros" });
+  const [form, setForm] = useState<DatosPago>({ ...sinDatos, tipoCuenta: "Ahorros", ...datosIniciales });
   const poner = (k: keyof DatosPago) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
     setForm({ ...form, [k]: e.target.value });
 

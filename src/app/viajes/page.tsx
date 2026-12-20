@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { formatoCOP } from "@/dominio/dinero";
 import { crearClienteServidor } from "@/lib/supabase/servidor";
-import { resumirViaje, SELECT_VIAJE_LISTA } from "@/lib/consultas-viajes";
+import { limitesMes } from "@/dominio/fechas";
+import { filtrosViajes, resumirViaje, SELECT_VIAJE_LISTA, textoBusqueda } from "@/lib/consultas-viajes";
 
 const FILTROS = [
   { valor: "", texto: "Todos" },
@@ -16,21 +17,28 @@ const PAGINA = 20;
 // Tope de la lista: el detalle se pide con los ids en la URL, y con cientos la URL se pasaría de largo.
 const MAX = 100;
 
-// Lista de viajes: busca por manifiesto o cliente y filtra por estado de cobro, todo en la base
-// (vista viajes_lista). Trae de a 20, los más recientes primero; "Ver más" sube el tope (n).
+// Lista de viajes: busca por manifiesto o cliente y filtra por estado de cobro, camión y mes, todo en
+// la base (vista viajes_lista). Trae de a 20, los más recientes primero; "Ver más" sube el tope (n).
 export default async function Viajes({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; f?: string; n?: string }>;
+  searchParams: Promise<{ q?: string; f?: string; n?: string; c?: string; m?: string }>;
 }) {
-  const { q = "", f = "", n } = await searchParams;
+  const { q = "", f = "", n, ...resto } = await searchParams;
+  const { camion, mes } = filtrosViajes(resto.c, resto.m);
   const tope = Math.min(MAX, Math.max(PAGINA, Number(n) || PAGINA));
   const supabase = await crearClienteServidor();
+  const camiones = await supabase.from("camiones").select("id, placa").eq("activo", true).order("placa");
+  if (camiones.error) throw new Error(camiones.error.message);
 
-  // Los símbolos de la sintaxis de filtros de PostgREST se quitan del texto buscado.
-  const busca = q.trim().replace(/[,()%*\\]/g, " ");
+  const busca = textoBusqueda(q);
   let lista = supabase.from("viajes_lista").select("id").order("fecha", { ascending: false }).order("creado_en", { ascending: false });
   if (f) lista = lista.eq("estado", f);
+  if (camion) lista = lista.eq("camion_id", camion);
+  if (mes) {
+    const { desde, hasta } = limitesMes(mes);
+    lista = lista.gte("fecha", desde).lt("fecha", hasta);
+  }
   if (busca) lista = lista.or(`cliente.ilike.%${busca}%,manifiestos.ilike.%${busca}%`);
   // Se pide uno de más para saber si hay más viajes que mostrar.
   const ids = await lista.limit(tope + 1);
@@ -46,7 +54,8 @@ export default async function Viajes({
   const porId = new Map((detalle.data ?? []).map((fila) => [(fila as unknown as { id: string }).id, resumirViaje(fila)]));
   const viajes = orden.flatMap((id) => porId.get(id) ?? []);
 
-  const enlace = (filtro: string) => `/viajes?${new URLSearchParams({ q, f: filtro })}`;
+  // Los enlaces conservan lo demás que se haya filtrado.
+  const enlace = (filtro: string) => `/viajes?${new URLSearchParams({ q, f: filtro, c: camion, m: mes })}`;
 
   return (
     <main className="mx-auto w-full max-w-md p-4 pb-24">
@@ -57,7 +66,7 @@ export default async function Viajes({
         </Link>
       </div>
 
-      <form className="mb-3">
+      <form className="mb-3 space-y-2">
         <input type="hidden" name="f" value={f} />
         <input
           name="q"
@@ -65,6 +74,21 @@ export default async function Viajes({
           placeholder="Buscar manifiesto o cliente"
           className="w-full rounded-lg border border-black/20 bg-white px-3 py-3"
         />
+        <div className="grid grid-cols-1 gap-2 min-[430px]:grid-cols-2">
+          <select name="c" defaultValue={camion} aria-label="Camión" className="rounded-lg border border-black/20 bg-white px-3 py-3">
+            <option value="">Todos los camiones</option>
+            {camiones.data.map((c) => <option key={c.id} value={c.id}>{c.placa}</option>)}
+          </select>
+          <input type="month" name="m" defaultValue={mes} aria-label="Mes" className="rounded-lg border border-black/20 bg-white px-3 py-3" />
+        </div>
+        <div className="flex gap-2">
+          <button className="flex-1 rounded-lg bg-primario px-3 py-2 text-sm font-semibold text-white">Buscar</button>
+          {(q || camion || mes) && (
+            <Link href={`/viajes?${new URLSearchParams({ f })}`} className="rounded-lg border border-black/20 bg-white px-3 py-2 text-sm">
+              Limpiar
+            </Link>
+          )}
+        </div>
       </form>
 
       <div className="mb-4 flex gap-2 overflow-x-auto">
@@ -110,7 +134,7 @@ export default async function Viajes({
       )}
       {hayMas && tope < MAX && (
         <Link
-          href={`/viajes?${new URLSearchParams({ q, f, n: String(tope + PAGINA) })}`}
+          href={`/viajes?${new URLSearchParams({ q, f, c: camion, m: mes, n: String(tope + PAGINA) })}`}
           className="mt-4 block rounded-lg border border-primario px-3 py-3 text-center font-semibold text-primario"
         >
           Ver más viajes

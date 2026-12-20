@@ -9,6 +9,7 @@ import { resumirMes, SELECT_GASTOS_MES, SELECT_VIAJES_MES } from "@/lib/consulta
 import { TIPOS_GASTO_VISTA } from "@/lib/gastos";
 import { hoyBogota } from "@/lib/hoy";
 import { crearClienteServidor } from "@/lib/supabase/servidor";
+import BorrarGasto from "./BorrarGasto";
 
 const VISTAS = [
   { valor: "resumen", texto: "Resumen" },
@@ -179,11 +180,14 @@ export default async function DetalleCamion({
                   <span className="font-semibold">{texto(g.tipo)}</span>
                   <span className="font-semibold">{formatoCOP(g.monto)}</span>
                 </p>
-                <p className="text-sm text-tinta/70">
-                  {g.fecha}
-                  {g.km !== null && ` · ${g.km.toLocaleString("es-CO")} km`}
-                  {g.nota && ` · ${g.nota}`}
-                </p>
+                <div className="flex items-center justify-between gap-2 text-sm text-tinta/70">
+                  <span>
+                    {g.fecha}
+                    {g.km !== null && ` · ${g.km.toLocaleString("es-CO")} km`}
+                    {g.nota && ` · ${g.nota}`}
+                  </span>
+                  <BorrarGasto camionId={id} gastoId={g.id} resumen={`${texto(g.tipo)} de ${formatoCOP(g.monto)} del ${g.fecha}`} />
+                </div>
               </li>
             ))}
           </ul>

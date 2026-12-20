@@ -1,3 +1,4 @@
+import { plantillaDeViaje, resumirViaje, SELECT_VIAJE_LISTA } from "@/lib/consultas-viajes";
 import { hoyBogota } from "@/lib/hoy";
 import { crearClienteServidor } from "@/lib/supabase/servidor";
 import FormularioViaje from "./FormularioViaje";
@@ -6,7 +7,7 @@ import FormularioViaje from "./FormularioViaje";
 // se las pasa al formulario, que es un componente de cliente interactivo.
 export default async function NuevoViaje() {
   const supabase = await crearClienteServidor();
-  const [camiones, conductores, clientes] = await Promise.all([
+  const [camiones, conductores, clientes, ultimo] = await Promise.all([
     supabase.from("camiones").select("id, placa").eq("activo", true).order("placa"),
     supabase
       .from("conductores")
@@ -14,7 +15,15 @@ export default async function NuevoViaje() {
       .eq("activo", true)
       .order("nombre"),
     supabase.from("clientes").select("id, nombre").order("nombre"),
+    supabase
+      .from("viajes")
+      .select(SELECT_VIAJE_LISTA)
+      .order("fecha", { ascending: false })
+      .order("creado_en", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
   ]);
+  if (ultimo.error) throw new Error(ultimo.error.message);
 
   return (
     <main className="mx-auto w-full max-w-md p-4">
@@ -24,6 +33,7 @@ export default async function NuevoViaje() {
         conductores={conductores.data ?? []}
         clientes={clientes.data ?? []}
         hoy={hoyBogota()}
+        ultimo={ultimo.data ? plantillaDeViaje(resumirViaje(ultimo.data)) : null}
       />
     </main>
   );

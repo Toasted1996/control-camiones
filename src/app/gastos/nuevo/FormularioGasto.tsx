@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type FormEvent } from "react";
-import { aPesos } from "@/dominio/dinero";
+import { aPesos, conPuntos } from "@/dominio/dinero";
 import { TIPOS_GASTO } from "@/lib/gastos";
 import { registrarGasto } from "./acciones";
 
@@ -93,7 +93,7 @@ export default function FormularioGasto({
 
       <label className="block">
         <span className="text-sm">Monto</span>
-        <input inputMode="numeric" value={monto} onChange={(e) => setMonto(e.target.value)} required placeholder="0" className={campo} />
+        <input inputMode="numeric" value={conPuntos(monto)} onChange={(e) => setMonto(e.target.value)} required placeholder="0" className={campo} />
       </label>
 
       <label className="block">

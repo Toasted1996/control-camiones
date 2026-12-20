@@ -12,3 +12,7 @@ export const aPesos = (texto: string): number => Number(texto.replace(/\D/g, "")
 export function formatoCOP(n: number): string {
   return cop.format(n);
 }
+
+// Texto escrito → el mismo número con punto de miles, para mostrarlo mientras se escribe ("1500000" → "1.500.000").
+// aPesos lo lee igual con o sin puntos, así que el estado del formulario puede guardar cualquiera de los dos.
+export const conPuntos = (texto: string): string => texto.replace(/\D/g, "").replace(/^0+(?=\d)/, "").replace(/\B(?=(\d{3})+(?!\d))/g, ".");

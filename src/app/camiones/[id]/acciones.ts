@@ -66,3 +66,14 @@ export async function marcarHecho(programadoId: string, entrada: HechoEntrada): 
   revalidatePath("/", "layout");
   return { ok: true };
 }
+
+// Borra un gasto del camión (para corregir uno mal digitado: se borra y se vuelve a agregar).
+// Se exige que el gasto sea de ese camión, para que un id suelto no toque el de otro.
+export async function borrarGasto(camionId: string, gastoId: string): Promise<Resultado> {
+  const supabase = await crearClienteServidor();
+  const { data, error } = await supabase.from("gastos").delete().eq("id", gastoId).eq("camion_id", camionId).select("id");
+  if (error) return { ok: false, error: "No se pudo borrar el gasto" };
+  if (!data?.length) return { ok: false, error: "No se encontró el gasto" };
+  revalidatePath("/", "layout");
+  return { ok: true };
+}

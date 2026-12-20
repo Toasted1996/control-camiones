@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition, type FormEvent } from "react";
 import Fila from "@/components/Fila";
 import { saldoCuenta, type Pago } from "@/dominio/cobros";
-import { aPesos, formatoCOP } from "@/dominio/dinero";
+import { aPesos, conPuntos, formatoCOP } from "@/dominio/dinero";
 import { registrarPago } from "./acciones";
 
 const campo = "mt-1 w-full rounded-lg border border-black/20 bg-white px-3 py-3";
@@ -74,7 +74,7 @@ export default function FormularioPago({
 
       <label className="block">
         <span className="text-sm">Monto recibido</span>
-        <input inputMode="numeric" value={monto} onChange={(e) => setMonto(e.target.value)} required placeholder="0" className={campo} />
+        <input inputMode="numeric" value={conPuntos(monto)} onChange={(e) => setMonto(e.target.value)} required placeholder="0" className={campo} />
       </label>
       <div className="flex gap-2">
         <button type="button" onClick={saldoCompleto} className="rounded-full bg-white px-3 py-1 text-sm">
@@ -105,11 +105,11 @@ export default function FormularioPago({
       <div className="grid grid-cols-2 gap-3">
         <label className="block">
           <span className="text-sm">Retefuente (editable)</span>
-          <input inputMode="numeric" value={ret} onChange={(e) => setRet(e.target.value)} className={campo} />
+          <input inputMode="numeric" value={conPuntos(ret)} onChange={(e) => setRet(e.target.value)} className={campo} />
         </label>
         <label className="block">
           <span className="text-sm">ICA (editable)</span>
-          <input inputMode="numeric" value={icaTexto} onChange={(e) => setIcaTexto(e.target.value)} className={campo} />
+          <input inputMode="numeric" value={conPuntos(icaTexto)} onChange={(e) => setIcaTexto(e.target.value)} className={campo} />
         </label>
       </div>
       <p role="note" className="rounded-lg bg-amber-100 p-3 text-sm text-amber-900">

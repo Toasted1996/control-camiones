@@ -72,6 +72,26 @@ export async function editarViaje(viajeId: string, entrada: ViajeEntrada): Promi
   return { ok: true, id: viajeId, clienteNuevo: cliente.creado };
 }
 
+// Borra un abono o saldo de este viaje (el anticipo no: es parte del viaje y se cambia al corregirlo).
+// Se exige que el pago sea de una cuenta del viaje indicado, para que un id suelto no toque otro.
+export async function borrarPago(viajeId: string, pagoId: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const supabase = await crearClienteServidor();
+  const { data: pago, error } = await supabase
+    .from("pagos")
+    .select("id, tipo, cuentas_cobro!inner(tramos!inner(viaje_id))")
+    .eq("id", pagoId)
+    .eq("cuentas_cobro.tramos.viaje_id", viajeId)
+    .maybeSingle();
+  if (error) return { ok: false, error: "No se pudo borrar el pago" };
+  if (!pago) return { ok: false, error: "No se encontró el pago" };
+  if (pago.tipo === "anticipo") return { ok: false, error: "El anticipo es parte del viaje: se cambia al corregirlo" };
+
+  const { error: errorBorrar } = await supabase.from("pagos").delete().eq("id", pagoId);
+  if (errorBorrar) return { ok: false, error: "No se pudo borrar el pago" };
+  revalidar();
+  return { ok: true };
+}
+
 // Borra el viaje y vuelve a la lista. Sus gastos quedan como gastos del camión.
 export async function borrarViaje(viajeId: string): Promise<{ ok: false; error: string }> {
   const supabase = await crearClienteServidor();
