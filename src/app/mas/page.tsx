@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { formatoCOP } from "@/dominio/dinero";
-import { SELECT_TOTALES, totalesCobro, VISTA_TOTALES } from "@/lib/consultas-cobros";
+import { leerSinEmitir, SELECT_TOTALES, totalesCobro, VISTA_TOTALES } from "@/lib/consultas-cobros";
 import { filasPapeles, SELECT_PAPELES } from "@/lib/consultas-papeles";
 import { hoyBogota } from "@/lib/hoy";
 import { estadoPapel } from "@/lib/papeles";
@@ -13,10 +13,11 @@ const fila = "flex items-center justify-between gap-3 p-4";
 // Más: lo que no cabe en la barra, agrupado. Cada fila del negocio muestra su cifra sin tener que entrar.
 export default async function Mas() {
   const supabase = await crearClienteServidor();
-  const [papeles, comisiones, cuentas] = await Promise.all([
+  const [papeles, comisiones, cuentas, sinEmitir] = await Promise.all([
     supabase.from("documentos").select(SELECT_PAPELES),
     supabase.from("comision_por_pagar").select("por_pagar"),
     supabase.from(VISTA_TOTALES).select(SELECT_TOTALES).single(),
+    leerSinEmitir(supabase),
   ]);
   for (const r of [papeles, comisiones, cuentas]) if (r.error) throw new Error(r.error.message);
 
@@ -39,7 +40,7 @@ export default async function Mas() {
           <span className="text-tinta/70">{formatoCOP(comision)} por pagar</span>
         </Entrada>
         <Entrada href="/clientes" texto="Clientes">
-          <span className="text-tinta/70">deben {formatoCOP(porCobrar)}</span>
+          <span className="text-tinta/70">deben {formatoCOP(porCobrar + sinEmitir)}</span>
         </Entrada>
       </Grupo>
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resumirCobros, totalesCobro } from "./consultas-cobros";
+import { leerSinEmitir, resumirCobros, totalesCobro } from "./consultas-cobros";
 
 // Filas como las entrega la vista cuentas_saldo: el saldo y la cantidad de pagos ya vienen calculados.
 const cuenta = (id: string, total: number, vence: string, saldo: number, n_pagos: number) => ({
@@ -37,5 +37,17 @@ describe("resumirCobros", () => {
 describe("totalesCobro", () => {
   it("pasa la fila de la vista a números de la app", () => {
     expect(totalesCobro({ por_cobrar: 1_100_000, vencido: 600_000 })).toEqual({ porCobrar: 1_100_000, vencido: 600_000 });
+  });
+});
+
+describe("leerSinEmitir", () => {
+  const base = (data: unknown, error: unknown = null) =>
+    ({ from: () => ({ select: () => ({ eq: () => ({ gt: async () => ({ data, error }) }) }) }) }) as never;
+
+  it("suma los saldos sin cuenta emitida", async () => {
+    expect(await leerSinEmitir(base([{ saldo: 2200000 }, { saldo: 1785552 }]))).toBe(3985552);
+  });
+  it("falla en vez de mostrar 0 si la consulta falla", async () => {
+    await expect(leerSinEmitir(base(null, { message: "sin red" }))).rejects.toThrow("sin red");
   });
 });

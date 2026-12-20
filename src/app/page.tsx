@@ -3,7 +3,7 @@ import FondoCarretera from "@/components/FondoCarretera";
 import Placa from "@/components/Placa";
 import { formatoCOP } from "@/dominio/dinero";
 import { limitesMes, nombreMes } from "@/dominio/fechas";
-import { SELECT_TOTALES, totalesCobro, VISTA_TOTALES } from "@/lib/consultas-cobros";
+import { leerSinEmitir, SELECT_TOTALES, totalesCobro, VISTA_TOTALES } from "@/lib/consultas-cobros";
 import { resumirMes, SELECT_GASTOS_MES, SELECT_VIAJES_MES } from "@/lib/consultas-camiones";
 import { filasPapeles, SELECT_PAPELES } from "@/lib/consultas-papeles";
 import { hoyBogota } from "@/lib/hoy";
@@ -31,6 +31,8 @@ export default async function Inicio() {
     supabase.from("comision_por_pagar").select("por_pagar"),
   ]);
   for (const r of [camiones, viajes, gastos, cuentas, papeles, programados, config, comisiones]) if (r.error) throw new Error(r.error.message);
+
+  const sinEmitir = await leerSinEmitir(supabase);
 
   // Lo que requiere atención: papeles, mantenimientos y km. Son pocas filas por camión.
   const avisos = armarAvisos(
@@ -60,12 +62,21 @@ export default async function Inicio() {
           <p className="text-sm text-tinta/70 first-letter:uppercase">{nombreMes(mes)}</p>
         </div>
 
+        <Link href="/viajes/nuevo" className="block rounded-lg bg-primario px-3 py-3 text-center font-semibold text-white">
+          Nuevo viaje
+        </Link>
+
         <section className="space-y-2">
           <Dato texto="Ganancia" valor={formatoCOP(ganancia)} rojo={ganancia < 0} grande />
           <div className="grid grid-cols-2 gap-2">
             <Dato texto="Por cobrar" valor={formatoCOP(porCobrar)} />
             <Dato texto="Vencido" valor={formatoCOP(vencido)} rojo={vencido > 0} />
           </div>
+          {sinEmitir > 0 && (
+            <Link href="/viajes" className="block rounded-lg bg-amber-100 p-3 text-sm text-amber-900">
+              Además, {formatoCOP(sinEmitir)} en viajes sin cuenta de cobro.
+            </Link>
+          )}
           <Link href="/conductores" className="block">
             <Dato texto="Comisiones por pagar" valor={formatoCOP(comisionPorPagar)} />
           </Link>
@@ -83,13 +94,16 @@ export default async function Inicio() {
           </section>
         )}
 
-        {/* my-auto centra las placas en el espacio que queda bajo el resumen, en cualquier alto de pantalla. */}
-        <ul className="my-auto space-y-6">
+        <ul className="space-y-2">
           {porCamion.map((c, i) => (
             <li key={c.id}>
-              <Link href={`/camiones/${c.id}`} className="flex flex-col items-center gap-1">
-                <Placa placa={c.placa} indice={i} grande />
-                {c.nombre && <span className="text-sm text-tinta/70">{c.nombre}</span>}
+              <Link href={`/camiones/${c.id}`} className="flex items-center justify-between gap-3 rounded-lg bg-white p-3 shadow-sm">
+                <Placa placa={c.placa} indice={i} />
+                <span className="min-w-0 text-right">
+                  {c.nombre && <span className="block truncate text-sm text-tinta/70">{c.nombre}</span>}
+                  <span className="block text-xs text-tinta/70">Ganancia del mes</span>
+                  <span className={`block font-bold ${c.ganancia < 0 ? "text-red-700" : ""}`}>{formatoCOP(c.ganancia)}</span>
+                </span>
               </Link>
             </li>
           ))}

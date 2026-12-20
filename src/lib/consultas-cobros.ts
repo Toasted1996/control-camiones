@@ -1,3 +1,4 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { estadoDesdeSaldo } from "@/dominio/cobros";
 import { diasEntre } from "@/dominio/fechas";
 import { uno } from "./uno";
@@ -18,6 +19,15 @@ export const SELECT_TOTALES = "por_cobrar, vencido";
 export function totalesCobro(fila: unknown) {
   const f = fila as { por_cobrar: number; vencido: number };
   return { porCobrar: f.por_cobrar, vencido: f.vencido };
+}
+
+// Lo que falta por cobrar de viajes a los que aún no se les emitió cuenta: `por_cobrar` no lo incluye y
+// sin esto parece que nadie debe.
+// shortcut: suma las filas en la app (la API corta en 1.000); si llegan a ser tantas, sumarlo en cobros_totales.
+export async function leerSinEmitir(supabase: SupabaseClient): Promise<number> {
+  const { data, error } = await supabase.from(VISTA_COBROS).select("saldo").eq("emitida", false).gt("saldo", 0);
+  if (error) throw new Error(error.message);
+  return (data as { saldo: number }[]).reduce((s, c) => s + c.saldo, 0);
 }
 
 type Fila = {

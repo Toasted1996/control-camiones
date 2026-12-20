@@ -3,6 +3,7 @@ import { formatoCOP } from "@/dominio/dinero";
 import { hoyBogota } from "@/lib/hoy";
 import { crearClienteServidor } from "@/lib/supabase/servidor";
 import {
+  leerSinEmitir,
   resumirCobros,
   SELECT_COBRO,
   SELECT_COBRO_TRAMOS,
@@ -38,11 +39,13 @@ export default async function Cobros({ searchParams }: { searchParams: Promise<{
   if (f === "pagadas") lista = lista.lte("saldo", 0);
 
   // Los totales de arriba son siempre los de todo lo pendiente, sea cual sea el filtro.
-  const [cuentas, totales] = await Promise.all([
+  const [cuentas, totales, config, sinEmitir] = await Promise.all([
     lista.limit(LIMITE + 1),
     supabase.from(VISTA_TOTALES).select(SELECT_TOTALES).single(),
+    supabase.from("config").select("dias_recordatorio_deuda").single(),
+    leerSinEmitir(supabase),
   ]);
-  for (const r of [cuentas, totales]) if (r.error) throw new Error(r.error.message);
+  for (const r of [cuentas, totales, config]) if (r.error) throw new Error(r.error.message);
 
   // Solo de las cuentas que se muestran: sus tramos, con cliente y placa.
   const hayMas = (cuentas.data?.length ?? 0) > LIMITE;
@@ -71,6 +74,12 @@ export default async function Cobros({ searchParams }: { searchParams: Promise<{
         </div>
       </section>
 
+      {sinEmitir > 0 && (
+        <Link href="/viajes" className="block rounded-lg bg-amber-100 p-3 text-sm text-amber-900">
+          Además, {formatoCOP(sinEmitir)} en viajes sin cuenta de cobro.
+        </Link>
+      )}
+
       <div className="flex gap-2 overflow-x-auto">
         {FILTROS.map((x) => (
           <Link
@@ -92,7 +101,7 @@ export default async function Cobros({ searchParams }: { searchParams: Promise<{
             <Link href={`/viajes/${c.viajeId}`} className="block space-y-1">
               <p className="flex justify-between">
                 <span className="font-semibold">{c.cliente}</span>
-                <span className="font-semibold">{formatoCOP(c.saldo)}</span>
+                <span className="font-semibold">{formatoCOP(c.saldo > 0 ? c.saldo : c.total)}</span>
               </p>
               <p className="text-sm text-tinta/70">
                 {c.placa} · {c.sentido === "ida" ? "Ida" : "Regreso"} · {TEXTO_ESTADO[c.estado]}
@@ -101,7 +110,7 @@ export default async function Cobros({ searchParams }: { searchParams: Promise<{
             </Link>
             {c.vencido && (
               <p className="text-sm font-semibold text-red-700">
-                Vencida hace {c.diasVencida} {c.diasVencida === 1 ? "día" : "días"} · te avisamos cada 3 días
+                Vencida hace {c.diasVencida} {c.diasVencida === 1 ? "día" : "días"} · te avisamos cada {config.data!.dias_recordatorio_deuda} días
               </p>
             )}
             {c.saldo > 0 && (
