@@ -118,3 +118,52 @@ describe("sin datos", () => {
     expect(calcularAlertas(vacio, HOY)).toEqual([]);
   });
 });
+
+describe("alertas de mantenimiento", () => {
+  // Aceite cada 10.000 km, último a los 100.000.
+  const mant = (o: object = {}) => ({
+    id: "m1",
+    titulo: "Cambio de aceite · ABC123",
+    programado: { cadaKm: 10000, cadaDias: null, ultimoKm: 100000, ultimaFecha: null },
+    kmActual: 111000,
+    ...o,
+  });
+  const run = (o: object = {}) =>
+    calcularAlertas({ ...vacio, mantenimientos: [mant(o)] }, HOY).filter((a) => a.tipo === "mantenimiento");
+
+  it("ya toca: avisa con el detalle del estado", () => {
+    expect(run()).toEqual([
+      { tipo: "mantenimiento", id: "m1", titulo: "Cambio de aceite · ABC123", detalle: "pasado 1000 km" },
+    ]);
+  });
+
+  it("falta poco (1.000 km o menos): avisa", () => {
+    expect(run({ kmActual: 109500 })).toHaveLength(1);
+  });
+
+  it("al día o sin el último registrado: no avisa", () => {
+    expect(run({ kmActual: 105000 })).toHaveLength(0);
+    expect(run({ programado: { cadaKm: 10000, cadaDias: null, ultimoKm: null, ultimaFecha: null } })).toHaveLength(0);
+  });
+
+  it("se repite cada semana: a los 6 días espera, a los 7 avisa", () => {
+    expect(run({ ultimoAviso: "2026-11-09" })).toHaveLength(0);
+    expect(run({ ultimoAviso: "2026-11-08" })).toHaveLength(1);
+  });
+});
+
+describe("opciones editables", () => {
+  it("cadaDeuda cambia cada cuántos días se repite el aviso de una deuda", () => {
+    const e = { ...vacio, cuentas: [{ titulo: "C", saldo: 1, vence: "2026-11-10", ultimoAviso: "2026-11-12" }] };
+    expect(calcularAlertas(e, HOY)).toHaveLength(1); // 3 días: valor por defecto
+    expect(calcularAlertas(e, HOY, { cadaDeuda: 5 })).toHaveLength(0);
+    expect(calcularAlertas(e, HOY, { cadaDeuda: 1 })).toHaveLength(1);
+  });
+
+  it("diasPapel cambia desde cuándo se avisa un papel por vencer", () => {
+    const e = { ...vacio, papeles: [{ titulo: "SOAT", vence: "2026-12-05", completado: false }] }; // faltan 20 días
+    expect(calcularAlertas(e, HOY)).toHaveLength(1); // 30: valor por defecto
+    expect(calcularAlertas(e, HOY, { diasPapel: 10 })).toHaveLength(0);
+    expect(calcularAlertas(e, HOY, { diasPapel: 20 })).toHaveLength(1);
+  });
+});

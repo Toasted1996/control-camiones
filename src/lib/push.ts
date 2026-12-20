@@ -57,17 +57,30 @@ export function claveVapid(base64url: string): Uint8Array<ArrayBuffer> {
 // - saldos: cuentas emitidas con saldo y ya vencidas, de la vista cuentas_saldo (el saldo viene calculado).
 // - cuentas: esas mismas cuentas en la tabla, con número, cliente y último aviso (la vista no los tiene).
 // - papeles: sin renovar, con último aviso.
+// - mantenimientos: programados activos, con el camión (placa y km) y el último aviso.
 export const SELECT_SALDOS_PUSH = "id, saldo, vence";
 export const SELECT_CUENTAS_PUSH = "id, numero, ultimo_aviso_en, tramos(viajes(clientes(nombre)))";
 export const SELECT_PAPELES_PUSH = "id, tipo, vence, ultimo_aviso_en, camiones(placa), conductores(nombre)";
+export const SELECT_MANTENIMIENTOS_PUSH =
+  "id, descripcion, cada_km, cada_dias, ultimo_km, ultima_fecha, ultimo_aviso_en, camiones(placa, km_actual)";
 
 type SaldoFila = { id: string; saldo: number; vence: string };
 type CuentaFila = { id: string; numero: string | null; ultimo_aviso_en: string | null; tramos: unknown };
 type PapelFila = { id: string; ultimo_aviso_en: string | null };
+type MantenimientoFila = {
+  id: string;
+  descripcion: string;
+  cada_km: number | null;
+  cada_dias: number | null;
+  ultimo_km: number | null;
+  ultima_fecha: string | null;
+  ultimo_aviso_en: string | null;
+  camiones: { placa: string; km_actual: number } | { placa: string; km_actual: number }[];
+};
 
-// Junta las tres consultas en la entrada de calcularAlertas, que decide qué toca avisar hoy.
-// "Cuenta 12 · Acme" y "SOAT · ABC123" como títulos, igual que en el resto de la app.
-export function entradaPush(saldos: unknown, cuentas: unknown, papeles: unknown): EntradaAlertas {
+// Junta las consultas en la entrada de calcularAlertas, que decide qué toca avisar hoy.
+// "Cuenta 12 · Acme", "SOAT · ABC123" y "Cambio de aceite · ABC123" como títulos, igual que en el resto de la app.
+export function entradaPush(saldos: unknown, cuentas: unknown, papeles: unknown, mantenimientos: unknown): EntradaAlertas {
   const porId = new Map(((cuentas ?? []) as CuentaFila[]).map((c) => [c.id, c]));
   const avisoPapel = new Map(((papeles ?? []) as PapelFila[]).map((p) => [p.id, p.ultimo_aviso_en]));
 
@@ -82,5 +95,15 @@ export function entradaPush(saldos: unknown, cuentas: unknown, papeles: unknown)
     }),
     papeles: filasPapeles(papeles).map((p) => ({ ...p, completado: false, ultimoAviso: avisoPapel.get(p.id) ?? null })),
     camiones: [],
+    mantenimientos: ((mantenimientos ?? []) as MantenimientoFila[]).map((m) => {
+      const camion = uno(m.camiones);
+      return {
+        id: m.id,
+        titulo: `${m.descripcion} · ${camion.placa}`,
+        programado: { cadaKm: m.cada_km, cadaDias: m.cada_dias, ultimoKm: m.ultimo_km, ultimaFecha: m.ultima_fecha },
+        kmActual: camion.km_actual,
+        ultimoAviso: m.ultimo_aviso_en,
+      };
+    }),
   };
 }

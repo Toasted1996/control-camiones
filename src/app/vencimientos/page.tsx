@@ -15,8 +15,11 @@ const ETIQUETA: Record<EstadoPapel, { texto: string; clase: string }> = {
 export default async function Vencimientos() {
   const hoy = hoyBogota();
   const supabase = await crearClienteServidor();
-  const r = await supabase.from("documentos").select(SELECT_PAPELES).order("vence");
-  if (r.error) throw new Error(r.error.message);
+  const [r, config] = await Promise.all([
+    supabase.from("documentos").select(SELECT_PAPELES).order("vence"),
+    supabase.from("config").select("dias_aviso_papeles").single(),
+  ]);
+  for (const x of [r, config]) if (x.error) throw new Error(x.error.message);
   const papeles = filasPapeles(r.data);
 
   return (
@@ -31,7 +34,7 @@ export default async function Vencimientos() {
       {papeles.length === 0 && <p className="text-center text-tinta/70">Aún no hay papeles registrados.</p>}
       <ul className="space-y-3">
         {papeles.map((p) => {
-          const e = ETIQUETA[estadoPapel(p.vence, hoy)];
+          const e = ETIQUETA[estadoPapel(p.vence, hoy, config.data!.dias_aviso_papeles)];
           return (
             <li key={p.id}>
               <Link href={`/vencimientos/${p.id}`} className="block space-y-1 rounded-lg bg-white p-4 shadow-sm">

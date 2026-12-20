@@ -17,7 +17,7 @@ export default async function Inicio() {
   const mes = hoy.slice(0, 7);
   const { desde, hasta } = limitesMes(mes);
   const supabase = await crearClienteServidor();
-  const [camiones, viajes, gastos, cuentas, papeles, programados] = await Promise.all([
+  const [camiones, viajes, gastos, cuentas, papeles, programados, config, comisiones] = await Promise.all([
     supabase.from("camiones").select("id, placa, nombre, km_actual, km_actualizado_en").eq("activo", true).order("placa"),
     supabase.from("viajes").select(SELECT_VIAJES_MES).gte("fecha", desde).lt("fecha", hasta),
     supabase.from("gastos").select(SELECT_GASTOS_MES).gte("fecha", desde).lt("fecha", hasta),
@@ -27,18 +27,27 @@ export default async function Inicio() {
       .from("mantenimientos_programados")
       .select("id, camion_id, descripcion, cada_km, cada_dias, ultimo_km, ultima_fecha")
       .eq("activo", true),
+    supabase.from("config").select("dias_aviso_papeles").single(),
+    supabase.from("comision_por_pagar").select("por_pagar"),
   ]);
-  for (const r of [camiones, viajes, gastos, cuentas, papeles, programados]) if (r.error) throw new Error(r.error.message);
+  for (const r of [camiones, viajes, gastos, cuentas, papeles, programados, config, comisiones]) if (r.error) throw new Error(r.error.message);
 
   // Lo que requiere atención: papeles, mantenimientos y km. Son pocas filas por camión.
   const avisos = armarAvisos(
-    { papeles: filasPapeles(papeles.data), camiones: camiones.data!, programados: programados.data! },
+    {
+      papeles: filasPapeles(papeles.data),
+      camiones: camiones.data!,
+      programados: programados.data!,
+      diasPapel: config.data!.dias_aviso_papeles,
+    },
     hoy,
   );
 
   const porCamion = camiones.data!.map((c) => ({ ...c, ...resumirMes(viajes.data, gastos.data, c.id) }));
   const ganancia = porCamion.reduce((s, c) => s + c.ganancia, 0);
   const { porCobrar, vencido } = totalesCobro(cuentas.data);
+  // Lo que se les debe a los conductores: la vista suma por conductor, aquí se junta todo.
+  const comisionPorPagar = comisiones.data!.reduce((s, c: { por_pagar: number }) => s + c.por_pagar, 0);
 
   return (
     // -mb-16 + pb-16: la carretera llega hasta el borde inferior, bajo el relleno que deja el layout
@@ -57,6 +66,9 @@ export default async function Inicio() {
             <Dato texto="Por cobrar" valor={formatoCOP(porCobrar)} />
             <Dato texto="Vencido" valor={formatoCOP(vencido)} rojo={vencido > 0} />
           </div>
+          <Link href="/conductores" className="block">
+            <Dato texto="Comisiones por pagar" valor={formatoCOP(comisionPorPagar)} />
+          </Link>
         </section>
 
         {avisos.length > 0 && (

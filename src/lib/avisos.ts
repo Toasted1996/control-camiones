@@ -17,6 +17,7 @@ type EntradaAvisos = {
     ultimo_km: number | null;
     ultima_fecha: string | null;
   }[];
+  diasPapel?: number; // ventana de aviso de los papeles (config.dias_aviso_papeles); por defecto 30
 };
 
 const DIAS_KM = 15; // pedir actualizar el km si la última lectura tiene más días que estos
@@ -25,7 +26,7 @@ export function armarAvisos(e: EntradaAvisos, hoy: string): Aviso[] {
   const avisos: Aviso[] = [];
 
   for (const p of e.papeles) {
-    const estado = estadoPapel(p.vence, hoy);
+    const estado = estadoPapel(p.vence, hoy, e.diasPapel);
     if (estado === "vigente") continue;
     avisos.push({
       clave: `papel-${p.id}`,

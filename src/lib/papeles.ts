@@ -18,10 +18,11 @@ export const esTipoPapel = (t: string): t is TipoPapel => Object.hasOwn(TIPOS_PA
 export type EstadoPapel = "vencido" | "por_vencer" | "vigente";
 
 // Vence hoy sigue vigente ese día: vencido es solo después de la fecha.
-export function estadoPapel(vence: string, hoy: string): EstadoPapel {
+// `dias` es la ventana de aviso (config.dias_aviso_papeles).
+export function estadoPapel(vence: string, hoy: string, dias = DIAS_PAPEL): EstadoPapel {
   const faltan = diasEntre(hoy, vence);
   if (faltan < 0) return "vencido";
-  return faltan <= DIAS_PAPEL ? "por_vencer" : "vigente";
+  return faltan <= dias ? "por_vencer" : "vigente";
 }
 
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;

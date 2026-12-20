@@ -28,6 +28,16 @@ export async function guardarSuscripcion(entrada: unknown): Promise<Resultado> {
   return { ok: true };
 }
 
+// ¿Sigue este teléfono registrado en el servidor? El servidor borra las suscripciones que el servicio de
+// push da por muertas, y el teléfono no se entera: sigue diciendo "activados" y no llega nada. Si no se
+// puede comprobar se responde que sí, para no alarmar por un fallo pasajero.
+export async function suscripcionRegistrada(endpoint: string): Promise<boolean> {
+  const supabase = await crearClienteServidor();
+  const { data, error } = await supabase.from("push_suscripciones").select("id").eq("endpoint", endpoint).maybeSingle();
+  if (error) return true;
+  return !!data;
+}
+
 // Quita la suscripción de este teléfono: deja de recibir avisos.
 export async function borrarSuscripcion(endpoint: string): Promise<Resultado> {
   const supabase = await crearClienteServidor();
