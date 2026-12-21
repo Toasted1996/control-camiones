@@ -1,10 +1,13 @@
 import Link from "next/link";
+import Tarjeta from "@/components/Tarjeta";
 import { verNumero } from "@/lib/clientes";
+import { esAdmin } from "@/lib/rol";
 import { crearClienteServidor } from "@/lib/supabase/servidor";
 
-// Lista de clientes (empresas) con su plazo de pago y sus retenciones. Se editan al tocarlos.
+// Lista de clientes (empresas) con su plazo de pago y sus retenciones. Se editan al tocarlos (solo el administrador).
 export default async function Clientes() {
   const supabase = await crearClienteServidor();
+  const admin = await esAdmin(supabase);
   const { data, error } = await supabase
     .from("clientes")
     .select("id, nombre, plazo_dias, retefuente_pct, ica_por_mil")
@@ -21,7 +24,7 @@ export default async function Clientes() {
       <ul className="space-y-3">
         {data.map((c) => (
           <li key={c.id}>
-            <Link href={`/clientes/${c.id}`} className="block space-y-1 rounded-lg bg-white p-4 shadow-sm">
+            <Tarjeta href={admin ? `/clientes/${c.id}` : null}>
               <p className="flex items-center justify-between gap-2">
                 <span className="font-semibold">{c.nombre}</span>
                 {c.plazo_dias === null && (
@@ -32,7 +35,7 @@ export default async function Clientes() {
                 {c.plazo_dias === null ? "Sin plazo" : `Plazo ${c.plazo_dias} días`} · Retefuente {verNumero(c.retefuente_pct)} % ·
                 ICA {verNumero(c.ica_por_mil)} por mil
               </p>
-            </Link>
+            </Tarjeta>
           </li>
         ))}
       </ul>

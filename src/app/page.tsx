@@ -8,6 +8,7 @@ import { resumirMes, SELECT_GASTOS_MES, SELECT_VIAJES_MES } from "@/lib/consulta
 import { filasPapeles, SELECT_PAPELES } from "@/lib/consultas-papeles";
 import { hoyBogota } from "@/lib/hoy";
 import { armarAvisos } from "@/lib/avisos";
+import { esAdmin } from "@/lib/rol";
 import { crearClienteServidor } from "@/lib/supabase/servidor";
 
 // Inicio: resumen del mes (ganancia, por cobrar y vencido) y los camiones, cada uno con su ganancia
@@ -17,6 +18,7 @@ export default async function Inicio() {
   const mes = hoy.slice(0, 7);
   const { desde, hasta } = limitesMes(mes);
   const supabase = await crearClienteServidor();
+  const admin = await esAdmin(supabase);
   const [camiones, viajes, gastos, cuentas, papeles, programados, config, comisiones] = await Promise.all([
     supabase.from("camiones").select("id, placa, nombre, km_actual, km_actualizado_en").eq("activo", true).order("placa"),
     supabase.from("viajes").select(SELECT_VIAJES_MES).gte("fecha", desde).lt("fecha", hasta),
@@ -108,9 +110,11 @@ export default async function Inicio() {
             </li>
           ))}
         </ul>
-        <Link href="/camiones/nuevo" className="mx-auto rounded-lg bg-white px-4 py-2 text-sm font-semibold text-primario shadow-sm">
-          + Agregar camión
-        </Link>
+        {admin && (
+          <Link href="/camiones/nuevo" className="mx-auto rounded-lg bg-white px-4 py-2 text-sm font-semibold text-primario shadow-sm">
+            + Agregar camión
+          </Link>
+        )}
       </main>
     </div>
   );

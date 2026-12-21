@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { esAdmin } from "@/lib/rol";
 import { crearClienteServidor } from "@/lib/supabase/servidor";
 import FormularioComision from "./FormularioComision";
 
@@ -7,6 +8,7 @@ import FormularioComision from "./FormularioComision";
 export default async function EditarConductor({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const supabase = await crearClienteServidor();
+  if (!(await esAdmin(supabase))) redirect("/conductores");
   const { data, error } = await supabase.from("conductores").select("id, nombre, comision_pct").eq("id", id).maybeSingle();
   if (error) throw new Error(error.message);
   if (!data) notFound();

@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const estado = vi.hoisted(() => ({
   pago: null as { id: string; tipo: string } | null, // lo que devuelve la búsqueda del pago dentro del viaje
   errorBorrar: false,
+  sinPermiso: false, // la base no da error cuando RLS impide borrar: solo devuelve 0 filas
   borrado: null as string | null,
   filtros: [] as string[],
 }));
@@ -18,7 +19,12 @@ vi.mock("@/lib/supabase/servidor", () => ({
         eq: (col: string, v: string) => (estado.filtros.push(`${col}=${v}`), c),
         maybeSingle: async () => ({ data: estado.pago, error: null }),
         delete: () => ({
-          eq: async (_: string, id: string) => ((estado.borrado = id), { error: estado.errorBorrar ? { message: "x" } : null }),
+          eq: (_: string, id: string) => ({
+            select: async () => {
+              if (!estado.sinPermiso) estado.borrado = id;
+              return { data: estado.sinPermiso ? [] : [{ id }], error: estado.errorBorrar ? { message: "x" } : null };
+            },
+          }),
         }),
       };
       return c;
@@ -28,7 +34,7 @@ vi.mock("@/lib/supabase/servidor", () => ({
 
 import { borrarPago } from "./acciones";
 
-beforeEach(() => Object.assign(estado, { pago: { id: "p1", tipo: "abono" }, errorBorrar: false, borrado: null, filtros: [] }));
+beforeEach(() => Object.assign(estado, { pago: { id: "p1", tipo: "abono" }, errorBorrar: false, sinPermiso: false, borrado: null, filtros: [] }));
 
 describe("borrarPago", () => {
   it("borra un abono o saldo del viaje", async () => {
@@ -46,6 +52,10 @@ describe("borrarPago", () => {
     estado.pago = null;
     expect(await borrarPago("v1", "otro")).toEqual({ ok: false, error: "No se encontró el pago" });
     expect(estado.borrado).toBeNull();
+  });
+  it("si la base no borra nada (la cuenta no tiene permiso), avisa", async () => {
+    estado.sinPermiso = true;
+    expect(await borrarPago("v1", "p1")).toEqual({ ok: false, error: "No se pudo borrar el pago" });
   });
   it("si la base falla al borrar, avisa", async () => {
     estado.errorBorrar = true;

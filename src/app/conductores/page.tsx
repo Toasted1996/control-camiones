@@ -1,6 +1,8 @@
 import Link from "next/link";
+import Tarjeta from "@/components/Tarjeta";
 import { formatoCOP } from "@/dominio/dinero";
 import { verNumero } from "@/lib/clientes";
+import { esAdmin } from "@/lib/rol";
 import { crearClienteServidor } from "@/lib/supabase/servidor";
 
 // Conductores: su comisión (%), lo que se les debe de comisión (tramos en "por pagar") y lo que ya se
@@ -8,6 +10,7 @@ import { crearClienteServidor } from "@/lib/supabase/servidor";
 // Se edita el porcentaje al tocar al conductor; "Agregar" da de alta uno nuevo.
 export default async function Conductores() {
   const supabase = await crearClienteServidor();
+  const admin = await esAdmin(supabase);
   const [conductores, pendientes, pagadas] = await Promise.all([
     supabase.from("conductores").select("id, nombre, comision_pct").eq("activo", true).order("nombre"),
     supabase.from("comision_por_pagar").select("conductor_id, por_pagar"),
@@ -26,9 +29,11 @@ export default async function Conductores() {
       <Link href="/mas" className="text-sm text-primario">← Más</Link>
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold">Conductores</h1>
-        <Link href="/conductores/nuevo" className="rounded-lg bg-primario px-3 py-2 text-sm font-semibold text-white">
-          Agregar
-        </Link>
+        {admin && (
+          <Link href="/conductores/nuevo" className="rounded-lg bg-primario px-3 py-2 text-sm font-semibold text-white">
+            Agregar
+          </Link>
+        )}
       </div>
 
       <section className="grid grid-cols-2 gap-2">
@@ -46,7 +51,7 @@ export default async function Conductores() {
       <ul className="space-y-3">
         {(conductores.data ?? []).map((c) => (
           <li key={c.id}>
-            <Link href={`/conductores/${c.id}`} className="block space-y-1 rounded-lg bg-white p-4 shadow-sm">
+            <Tarjeta href={admin ? `/conductores/${c.id}` : null}>
               <p className="flex justify-between">
                 <span className="font-semibold">{c.nombre}</span>
                 <span className="font-semibold">{formatoCOP(debe.get(c.id) ?? 0)}</span>
@@ -54,7 +59,7 @@ export default async function Conductores() {
               <p className="text-sm text-tinta/70">
                 Comisión {verNumero(c.comision_pct)} % · por pagar · pagada {formatoCOP(pago.get(c.id) ?? 0)}
               </p>
-            </Link>
+            </Tarjeta>
           </li>
         ))}
       </ul>

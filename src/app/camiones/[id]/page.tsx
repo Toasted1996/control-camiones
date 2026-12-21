@@ -10,6 +10,7 @@ import { TIPOS_GASTO_VISTA } from "@/lib/gastos";
 import { hoyBogota } from "@/lib/hoy";
 import { crearClienteServidor } from "@/lib/supabase/servidor";
 import BorrarGasto from "./BorrarGasto";
+import { esAdmin } from "@/lib/rol";
 
 const VISTAS = [
   { valor: "resumen", texto: "Resumen" },
@@ -41,6 +42,7 @@ export default async function DetalleCamion({
   const { desde, hasta } = limitesMes(mes);
 
   const supabase = await crearClienteServidor();
+  const admin = await esAdmin(supabase);
   const [camion, viajes, gastos, programados] = await Promise.all([
     supabase.from("camiones").select("id, placa, nombre, km_actual, km_actualizado_en").eq("id", id).maybeSingle(),
     supabase.from("viajes").select(SELECT_VIAJES_MES).eq("camion_id", id).gte("fecha", desde).lt("fecha", hasta),
@@ -186,7 +188,7 @@ export default async function DetalleCamion({
                     {g.km !== null && ` · ${g.km.toLocaleString("es-CO")} km`}
                     {g.nota && ` · ${g.nota}`}
                   </span>
-                  <BorrarGasto camionId={id} gastoId={g.id} resumen={`${texto(g.tipo)} de ${formatoCOP(g.monto)} del ${g.fecha}`} />
+                  {admin && <BorrarGasto camionId={id} gastoId={g.id} resumen={`${texto(g.tipo)} de ${formatoCOP(g.monto)} del ${g.fecha}`} />}
                 </div>
               </li>
             ))}

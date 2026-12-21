@@ -86,8 +86,9 @@ export async function borrarPago(viajeId: string, pagoId: string): Promise<{ ok:
   if (!pago) return { ok: false, error: "No se encontró el pago" };
   if (pago.tipo === "anticipo") return { ok: false, error: "El anticipo es parte del viaje: se cambia al corregirlo" };
 
-  const { error: errorBorrar } = await supabase.from("pagos").delete().eq("id", pagoId);
-  if (errorBorrar) return { ok: false, error: "No se pudo borrar el pago" };
+  // Sin permiso (cuenta de dueño) la base no da error: solo no borra nada.
+  const { data: borrados, error: errorBorrar } = await supabase.from("pagos").delete().eq("id", pagoId).select("id");
+  if (errorBorrar || !borrados?.length) return { ok: false, error: "No se pudo borrar el pago" };
   revalidar();
   return { ok: true };
 }

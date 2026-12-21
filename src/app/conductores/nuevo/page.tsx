@@ -1,10 +1,13 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { esAdmin } from "@/lib/rol";
 import { crearClienteServidor } from "@/lib/supabase/servidor";
 import FormularioConductor from "./FormularioConductor";
 
 // Agregar un conductor: nombre, teléfono, comisión y el camión que maneja.
 export default async function NuevoConductor() {
   const supabase = await crearClienteServidor();
+  if (!(await esAdmin(supabase))) redirect("/conductores");
   const { data, error } = await supabase.from("camiones").select("id, placa").eq("activo", true).order("placa");
   if (error) throw new Error(error.message);
 

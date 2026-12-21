@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { formatoCOP } from "@/dominio/dinero";
 import { resumirViaje, saldoCliente, SELECT_VIAJE_LISTA } from "@/lib/consultas-viajes";
 import { hoyBogota } from "@/lib/hoy";
+import { esAdmin } from "@/lib/rol";
 import { crearClienteServidor } from "@/lib/supabase/servidor";
 import FormularioCliente from "./FormularioCliente";
 
@@ -14,6 +15,7 @@ const MAX_VIAJES = 200;
 export default async function EditarCliente({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const supabase = await crearClienteServidor();
+  if (!(await esAdmin(supabase))) redirect("/clientes");
   const [cliente, historial] = await Promise.all([
     supabase.from("clientes").select("id, nombre, contacto, plazo_dias, retefuente_pct, ica_por_mil").eq("id", id).maybeSingle(),
     supabase

@@ -7,6 +7,7 @@ import { crearClienteServidor } from "@/lib/supabase/servidor";
 import { esEstadoComision } from "@/lib/comision";
 import { motivosBloqueo, resumirViaje, SELECT_VIAJE } from "@/lib/consultas-viajes";
 import { hoyBogota } from "@/lib/hoy";
+import { esAdmin } from "@/lib/rol";
 import FormularioViaje from "../nuevo/FormularioViaje";
 import BorrarPago from "./BorrarPago";
 import BorrarViaje from "./BorrarViaje";
@@ -24,7 +25,8 @@ export default async function DetalleViaje({
   const { id } = await params;
   const { corregir } = await searchParams;
   const supabase = await crearClienteServidor();
-  const [{ data, error }, { data: gastos }] = await Promise.all([
+  const [admin, { data, error }, { data: gastos }] = await Promise.all([
+    esAdmin(supabase),
     supabase.from("viajes").select(SELECT_VIAJE).eq("id", id).maybeSingle(),
     supabase.from("gastos").select("monto").eq("viaje_id", id),
   ]);
@@ -38,7 +40,7 @@ export default async function DetalleViaje({
   const bloqueos = motivosBloqueo(v);
   const bloqueado = bloqueos.length > 0;
 
-  if (corregir && !bloqueado) {
+  if (corregir && !bloqueado && admin) {
     // Las listas solo se cargan al corregir. Incluyen el camión y conductor del viaje aunque hoy estén inactivos.
     const [camiones, conductores, clientes] = await Promise.all([
       supabase.from("camiones").select("id, placa").or(`activo.eq.true,id.eq.${v.camionId}`).order("placa"),
@@ -114,6 +116,7 @@ export default async function DetalleViaje({
               tramoId={t.tramoId}
               estado={esEstadoComision(t.comisionEstado) ? t.comisionEstado : "por_pagar"}
               hayAnticipo={v.anticipo > 0}
+              puedeVolver={admin}
             />
             {t.pagos.length > 0 && (
               <div className="space-y-1 border-t border-black/10 pt-2">
@@ -125,7 +128,7 @@ export default async function DetalleViaje({
                     </span>
                     <span className="flex items-center gap-3">
                       <span className="font-semibold">{formatoCOP(p.monto)}</span>
-                      <BorrarPago viajeId={v.id} pagoId={p.id} resumen={`${p.tipo === "saldo" ? "Saldo" : "Abono"} de ${formatoCOP(p.monto)} del ${p.fecha}`} />
+                      {admin && <BorrarPago viajeId={v.id} pagoId={p.id} resumen={`${p.tipo === "saldo" ? "Saldo" : "Abono"} de ${formatoCOP(p.monto)} del ${p.fecha}`} />}
                     </span>
                   </div>
                 ))}
@@ -177,7 +180,7 @@ export default async function DetalleViaje({
         Ver cuenta de cobro
       </Link>
 
-      {bloqueado ? (
+      {!admin ? null : bloqueado ? (
         <div className="space-y-1 rounded-lg bg-white p-3 text-sm text-tinta/70 shadow-sm">
           <p className="font-semibold text-tinta">Para corregir o borrar este viaje:</p>
           <ul className="list-disc space-y-1 pl-5">

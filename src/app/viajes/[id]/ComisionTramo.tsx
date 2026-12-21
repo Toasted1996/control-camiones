@@ -13,11 +13,13 @@ export default function ComisionTramo({
   tramoId,
   estado,
   hayAnticipo,
+  puedeVolver,
 }: {
   viajeId: string;
   tramoId: string;
   estado: EstadoComision;
   hayAnticipo: boolean;
+  puedeVolver: boolean; // solo el administrador devuelve una comisión a «por pagar»
 }) {
   const [error, setError] = useState("");
   const [pendiente, empezar] = useTransition();
@@ -47,11 +49,11 @@ export default function ComisionTramo({
             Pagada aparte
           </button>
         </div>
-      ) : (
+      ) : puedeVolver ? (
         <button disabled={pendiente} onClick={() => cambiar("por_pagar")} className="text-sm text-tinta/70 underline">
           Volver a por pagar
         </button>
-      )}
+      ) : null}
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
     </div>
   );
